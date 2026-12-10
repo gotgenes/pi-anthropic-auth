@@ -7,10 +7,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { DEFAULT_CLAUDE_CODE_ENTRYPOINT } from "./billing-header";
 import { createBillingVersionSync } from "./billing-version-sync";
-import {
-  createLearnedClaudeCodeFloor,
-  type LearnedClaudeCodeFloor,
-} from "./claude-code-version";
+import { createLearnedClaudeCodeFloor } from "./claude-code-version";
 import type { AnthropicStreamSimpleDelegate } from "./host-transport";
 import { shapeAnthropicOAuthPayload } from "./request-shaping";
 
@@ -44,14 +41,6 @@ export type AnthropicStreamSimple = (
 
 /** Optional collaborators for {@link createAnthropicOAuthStreamSimple}. */
 export interface AnthropicOAuthStreamOptions {
-  /**
-   * The Claude Code version floor learned from Anthropic's
-   * `claude_code_version_too_old` rejections.  It is owned once per
-   * registered wrapper, because it must outlive the per-request billing
-   * version sync; it defaults to a fresh floor, and the option exists so tests
-   * can observe it.
-   */
-  learnedFloor?: LearnedClaudeCodeFloor;
   /**
    * Returns the billing header's `cc_entrypoint` label.  Called once per OAuth
    * request, so shaping and the billing-version sync build that request's
@@ -120,10 +109,15 @@ export function isAnthropicOAuthToken(
 export function createAnthropicOAuthStreamSimple(
   delegate: AnthropicStreamSimpleDelegate,
   {
-    learnedFloor = createLearnedClaudeCodeFloor(),
     readEntrypoint = () => DEFAULT_CLAUDE_CODE_ENTRYPOINT,
   }: AnthropicOAuthStreamOptions = {},
 ): AnthropicStreamSimple {
+  // The Claude Code floor learned from Anthropic's
+  // `claude_code_version_too_old` rejections is owned once per wrapper,
+  // outside the per-request closure, because it must outlive each request's
+  // billing version sync (Issue #75).
+  const learnedFloor = createLearnedClaudeCodeFloor();
+
   return (model, context, options) => {
     // Resolved once per request rather than per payload: the token decides
     // both whether shaping runs and — as of the billing-version sync — which
