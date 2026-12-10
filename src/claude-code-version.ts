@@ -19,10 +19,7 @@
 // (measured live on pi 0.99.1; no floor named).
 // ---------------------------------------------------------------------------
 
-import { processEnvironment } from "./process-environment";
-
-/** The environment the version override is read from. */
-type Environment = Readonly<Record<string, string | undefined>>;
+import { type Environment, processEnvironment } from "./process-environment";
 
 /**
  * Claude Code version string embedded in the billing header.
