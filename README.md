@@ -21,6 +21,7 @@ Requests to non-Anthropic providers and plain API-key Anthropic requests pass th
 Shaping runs in a thin transport wrapper around Pi's own Anthropic transport, so it applies to interactive turns and to compaction — not just the main turn.
 Background agents that run their own agent loop are shaped when they issue requests through `ctx.modelRegistry.streamSimple()`, as pi-observational-memory does; those that call pi-ai's `compat.streamSimple` directly are not.
 See [docs/architecture.md](docs/architecture.md) for how this works, and for the supported path if you write such an extension.
+Apps built on pi-ai rather than Pi's coding agent can use the same shaping; see [Use the transport outside Pi](#use-the-transport-outside-pi).
 
 Pi's own extra-usage warning still appears on every Anthropic OAuth session and is not suppressed by this extension — see [Pi warns about extra usage on every OAuth session](#pi-warns-about-extra-usage-on-every-oauth-session).
 
@@ -82,6 +83,51 @@ A label may use letters, digits, `.`, `_`, and `-`, and must start with a letter
 The label applies to every shaped provider; a change takes effect at `/reload` or in the next session.
 Run `/anthropic-auth:status` to see the active label.
 See [Pi uses the 5-hour window faster than Claude Code](#pi-uses-the-5-hour-window-faster-than-claude-code) for why the label may matter.
+
+## Use the transport outside Pi
+
+Apps built on pi-ai's `Models` rather than Pi's coding agent, such as a [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable) harness, can use the same request shaping from the package's `@gotgenes/pi-anthropic-auth/oauth-transport` entry.
+Install it with pi-ai; `@earendil-works/pi-coding-agent` is an optional peer and is not needed:
+
+```bash
+pnpm add @gotgenes/pi-anthropic-auth @earendil-works/pi-ai
+```
+
+Wrap the Anthropic provider before installing it:
+
+```typescript
+import { createModels } from "@earendil-works/pi-ai/models";
+import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
+import { withAnthropicOAuthShaping } from "@gotgenes/pi-anthropic-auth/oauth-transport";
+
+const models = createModels();
+models.setProvider(withAnthropicOAuthShaping(anthropicProvider()));
+// pi-durable: Harness.open(storage, { models, registry }, context)
+```
+
+The entry exports:
+
+- `withAnthropicOAuthShaping(provider, options?)` returns a copy of an `anthropic-messages` provider whose `streamSimple` is shaped; every other member is the original's.
+  Wrap each provider id that carries an Anthropic OAuth login.
+- `createAnthropicOAuthStreamSimple(delegate, options?)` wraps a pi-ai Anthropic `streamSimple` transport directly, for hosts that hold a transport rather than a provider.
+- `isAnthropicOAuthToken(apiKey)` reports whether a key is an Anthropic OAuth access token.
+- `options.readEntrypoint` returns the billing header's `cc_entrypoint` label, `sdk-cli` by default.
+  The label is sent verbatim, so it must use only letters, digits, `.`, `_`, and `-`, and start with a letter or digit; the config file described above is not read outside Pi.
+
+Shaping runs only when a request's `apiKey` is an Anthropic OAuth access token (`sk-ant-oat`), which `Models` resolves from the provider's OAuth login; any other request reaches the original transport untouched.
+A caller's own `onPayload` and `fetch` still run, and the wrapper throws nothing of its own: errors arrive on the returned stream, as from the original transport.
+Each wrapped provider remembers the Claude Code version floor Anthropic names in a `claude_code_version_too_old` rejection, so only the first request after a floor rise pays a retry.
+
+What a non-Pi host gets is the billing header, the Claude Code version raise and rejection recovery, and the billing header on message-thread continuations.
+The system prompt sanitizer only rewrites Pi's own default prompt, so your prompt passes through unchanged, with one exception: a prompt section you name `docs` is dropped from mid-conversation section updates.
+
+Limitations:
+
+- Only `streamSimple` is wrapped, so requests through `Provider.stream` are not shaped; `Models.streamSimple` and `Models.completeSimple` are.
+- The entry ships TypeScript source with a bundled declaration file, so it needs a bundler (esbuild, Vite, Wrangler); plain Node cannot load `.ts` from `node_modules`.
+- The shaping code imports `node:crypto` and reads `process.env` (`PI_ANTHROPIC_AUTH_DEBUG`, `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION`), so Cloudflare Workers need the `nodejs_compat` compatibility flag.
+
+The exports listed above follow semver; every other path in the package is internal and may change in any release.
 
 ## Troubleshooting
 
@@ -276,14 +322,17 @@ To fix this, either:
 pnpm install      # install dependencies
 pnpm run check    # typecheck
 pnpm test         # run tests
-pnpm run build    # compile
+pnpm run lint     # biome, eslint, and rumdl
+pnpm run verify:public-types  # pack, then type-check a consumer of ./oauth-transport
 ```
 
 ### Load a Local Build
 
 ```bash
-pi -e /absolute/path/to/pi-anthropic-auth/dist/index.js
+pi -ne -e /absolute/path/to/pi-anthropic-auth
 ```
+
+Pi loads the extension from the directory's `package.json`; `-ne` keeps an installed copy from loading alongside it.
 
 ### Debug Logging
 

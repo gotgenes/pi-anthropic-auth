@@ -302,6 +302,21 @@ agentLoop(prompts, context, config, signal, compat.streamSimple);
 
 pi-observational-memory 3.1.x is the worked example: `resolveWorkerStreamSimple` in `src/agents/worker-stream.ts` prefers `modelRegistry.streamSimple` for its observer, reflector, and dropper, and falls back to an explicit `compat.streamSimple` only on hosts older than pi 0.86.0, below this package's peer floor.
 
+## Public entry for other pi-ai hosts
+
+Apps built on pi-ai's `Models` rather than Pi's coding agent (pi-durable in a Cloudflare Worker, Issue #93) import the wrapper from the package's `./oauth-transport` export.
+Its types ship as a declaration bundle rolled up at `prepack` (`dist/oauth-transport.d.ts`), its exports follow semver, and its import closure must not reach `@earendil-works/pi-coding-agent` at runtime, which is only an optional peer; `test/package-exports.test.ts` pins the closure and `scripts/verify-public-types.sh` type-checks a consumer against the packed tarball.
+
+Such a host has no `registerProvider`: it installs providers into `Models`, and `Models.applyAuth` hands each request's resolved OAuth token to `provider.streamSimple` as `options.apiKey`, the value the token gate reads.
+`withAnthropicOAuthShaping(provider)` returns a copy of the provider whose `streamSimple` is the wrapper around the original, so the host's setup is `models.setProvider(withAnthropicOAuthShaping(anthropicProvider()))`.
+
+The provider is the seam, not a host's request hook.
+pi-durable's `beforeProviderRequest` hook sees only the request body, like Pi's `before_provider_request`, so it cannot reach `options.fetch`.
+pi-durable sends a `sessionId` with every request, so message threads are on, and a body-only hook would leave every continuation without the billing header (Issue #90).
+
+The prompt sanitizer rewrites only a block carrying Pi's default preamble, so a host's own prompt passes through untouched.
+The one exception is a host section named `docs`, which the section rules drop from mid-conversation updates whatever the host.
+
 ## What stays untouched
 
 - Non-Anthropic providers (different `api`, so the token gate short-circuits to pass-through).
@@ -317,7 +332,7 @@ pi-observational-memory 3.1.x is the worked example: `resolveWorkerStreamSimple`
 - `src/entrypoint-setting.ts` — resolves the billing header's `cc_entrypoint` label across the config layers: project, then global, then the `sdk-cli` default (Issue #91).
 - `src/host-transport.ts` — resolves Pi's built-in Anthropic transport at runtime via an `@earendil-works/pi-ai/compat` import through Pi's loader indirection, reading the `anthropicMessagesApi()` factory (Issue #28, Issue #31, Issue #35, Issue #54); `import.meta.resolve` bypassed that indirection and failed under `pi install` / Bun.
   See `docs/builtin-transport-seam-gap.md` for why no resolution handle is both loader-safe and durable past pi-ai's `compat` removal, and the committed near-term direction.
-- `src/oauth-transport.ts` — the token-gated `streamSimple` wrapper.
+- `src/oauth-transport.ts` — the token-gated `streamSimple` wrapper and `withAnthropicOAuthShaping`, the package's public `./oauth-transport` entry (Issue #93).
 - `src/request-shaping.ts` — the shaping pipeline applied via `onPayload`.
 - `src/anthropic-message.ts` — loose structural types for the `messages[]` entries that shaping and billing-header construction both read.
 - `src/billing-header.ts` — the `x-anthropic-billing-header` recipe, with the Claude Code version as an explicit parameter so the same header can be rebuilt at a different version, and the `cc_entrypoint` label as another, so it can come from the config file (Issue #91).

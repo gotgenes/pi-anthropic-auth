@@ -59,6 +59,7 @@ The current implementation does the following:
 9. Registers the same wrapper on any extra provider named in the extension's config file, for Anthropic OAuth subscriptions another extension registers under its own name (pi-multi-pass's `anthropic-2`, Issue #70)
 10. Puts the billing header back on Pi's Anthropic message-thread continuations (pi-ai >=1.5.0), which Pi builds after `onPayload` without `system`: each continuation carries `system: [billing block]`, the shape Claude Code sends, so OAuth requests use Pi's threads like API-key requests (Issue #90, replacing the Issue #86 opt-out)
 11. Lets the user replace the billing header's default `cc_entrypoint=sdk-cli` label with the config file's `entrypoint` key, global or trusted-project, and shows the active label in `/anthropic-auth:status` (Issue #91)
+12. Publishes the wrapper as the `@gotgenes/pi-anthropic-auth/oauth-transport` entry, with `withAnthropicOAuthShaping(provider)` for apps built on pi-ai's `Models` rather than Pi (pi-durable), and makes `@earendil-works/pi-coding-agent` an optional peer (Issue #93)
 
 It wraps, but does not reimplement, Pi's built-in Anthropic streaming transport.
 The wrapper delegates to Pi's own built-in Anthropic `streamSimple` transport and injects two steps: an `onPayload` shaping step, and an `options.fetch` wrapper for the version reconciliation and rejection recovery, which need the built request's headers and the response.
@@ -106,6 +107,9 @@ On pi <=0.80.7 it would also have recursed, because `registerProvider` bridged o
 The pi-ai 0.79.x lazy-registration clobber (Issue #28) is precluded by the `>=0.86.0` peer floor.
 Shaping is gated on the `sk-ant-oat` OAuth access-token prefix, the same signal Pi's built-in provider uses internally.
 
+`src/oauth-transport.ts` is also the package's public `./oauth-transport` export, so its exports follow semver: renaming or removing one, or an option, is a breaking change.
+Its import closure must not reach `@earendil-works/pi-coding-agent` at runtime, which is only an optional peer; `test/package-exports.test.ts` pins that, and `pnpm run verify:public-types` checks the packed declaration bundle and a consumer install (Issue #93).
+
 Important upstream behavior confirmed from `~/development/pi/pi`:
 
 1. Re-registering `anthropic` with `oauth` overrides `/login anthropic` auth handling without replacing built-in models (still an available upstream capability, but this extension intentionally omits `oauth` since Issue #43 and delegates login/refresh to the built-in `anthropicOAuth`)
@@ -120,7 +124,7 @@ Current source layout:
 
 1. `src/index.ts`: extension registration (transport wrapper + `/anthropic-auth:status` command)
 2. `src/host-transport.ts`: runtime resolution of Pi's built-in Anthropic transport via an `@earendil-works/pi-ai/compat` import through Pi's loader indirection, reading the `anthropicMessagesApi()` factory off the compat namespace (Issue #28, Issue #31, Issue #35, Issue #54)
-3. `src/oauth-transport.ts`: token-gated `streamSimple` wrapper that applies shaping on every Anthropic call path reaching `provider-composer` (Issue #46)
+3. `src/oauth-transport.ts`: token-gated `streamSimple` wrapper that applies shaping on every Anthropic call path reaching `provider-composer` (Issue #46), and `withAnthropicOAuthShaping`, which wraps a pi-ai `Provider` for `Models` hosts; the public `./oauth-transport` entry (Issue #93)
 4. `src/request-shaping.ts`: Anthropic OAuth request shaping helpers
 5. `src/anthropic-message.ts`: loose structural types for the `messages[]` entries shaping and billing-header construction both read
 6. `src/billing-header.ts`: the `x-anthropic-billing-header` recipe — salt, sampled positions, the default entrypoint, and `buildBillingHeaderValue(messageText, version, entrypoint)`
@@ -341,6 +345,12 @@ Run the typecheck:
 pnpm run check
 ```
 
+Verify the public `./oauth-transport` entry from the packed tarball (CI runs it; `pnpm pack` and `prepack` run `build:types`, which writes the gitignored `dist/oauth-transport.d.ts`):
+
+```bash
+pnpm run verify:public-types
+```
+
 Run fallow analysis (single package):
 
 ```bash
@@ -501,7 +511,7 @@ Use `tool-use` by default when debugging real CLI flows so logs stay quiet until
 
 Current suites map roughly to:
 
-1. `test/oauth-transport.test.ts` — `sk-ant-oat` token gating, `onPayload` composition, `fetch` injection and composition, a caller's own `disableContinuation` passing through untouched (Issue #90), one entrypoint label per OAuth request shared by shaping and the version sync (Issue #91), and delegation to the built-in transport.
+1. `test/oauth-transport.test.ts` — `sk-ant-oat` token gating, `onPayload` composition, `fetch` injection and composition, a caller's own `disableContinuation` passing through untouched (Issue #90), one entrypoint label per OAuth request shared by shaping and the version sync (Issue #91), delegation to the built-in transport, and `withAnthropicOAuthShaping`'s provider copy, its shaping, and its one learned floor per provider (Issue #93).
 2. `test/request-shaping.test.ts` — billing header injection, system block layering, beta-header merging, the structural messages-payload guard, and mid-conversation system messages, including the content-less effort messages that survive shaping (PR #79).
 3. `test/claude-code-version.test.ts` — `claude-cli` user-agent parsing and numeric `X.Y.Z` comparison, including the unparseable-candidate fallbacks, and the learned floor.
 4. `test/billing-version-sync.test.ts` — the wire-level `cc_version` upgrade: pass-through when Pi is absent, lower, or equal; rewrite when Pi is higher; the env override's absolute precedence; and that nothing outside the billing block changes.
@@ -522,6 +532,7 @@ Current suites map roughly to:
     It skips on pi-ai below 1.5.0, which has no threads, as the `floor` job installs (Issue #56).
 16. `test/thread-continuation.test.ts` — the continuation splice: byte-exact output, a `"system"` key nested in a tool input, and every body left alone (`create`, no `thread`, an existing `system`, invalid JSON, an array).
 17. `test/entrypoint-setting.test.ts` — the entrypoint label's layer precedence (project, then global, then the default) and each layer's replace-on-apply (Issue #91).
+18. `test/package-exports.test.ts` — the `./oauth-transport` export resolving to the source, and its import closure loading with `@earendil-works/pi-coding-agent` mocked to throw, against a control that the `.` entry reaches it (Issue #93).
 
 Priority areas for new tests:
 
