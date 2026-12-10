@@ -27,3 +27,26 @@ The operator confirmed proceeding despite the new finding that Workers enable No
 
 - `test/request-shaping.test.ts`: the `resolveClaudeCodeVersion` tests (lines ~111–165) exercise `src/claude-code-version.ts` and belong in `test/claude-code-version.test.ts`, which has no `describe` for it or for `hasClaudeCodeVersionOverride` (untested directly).
 - `src/debug.ts`: `isDebugEnabled` is exported but used only inside the module.
+
+## Stage: Implementation — TDD (2026-12-10T07:18:07Z)
+
+### Session summary
+
+All six planned steps landed as six commits: the `prependBillingHeader` split, the `headerAt` closure, the non-ASCII byte pins, the Web Crypto conversion, the guarded `processEnvironment()` with the `node:vm` sandbox test, and the docs.
+A seventh commit (`b507c37`) shared one `Environment` type after the reviewer flagged the duplicate.
+The suite went from 338 to 348 tests (+7 in `test/billing-header.test.ts`, +3 in `test/portable-transport.test.ts`).
+
+### Observations
+
+- Every planned killing mutation killed exactly what the plan predicted: the latin1 encoding turned only the 5 non-ASCII pins red (both before and after the conversion), and the guard, the `debug.ts` bypass, and the added `process` in the context each turned the expected sandbox tests red.
+- The `node:crypto`-import mutation fails the esbuild build in `beforeAll`, so Vitest reports a failed suite with 3 skipped tests and exit 1, not per-test reds; it still discriminates, but at the suite level (the same shape #93's export mutation had).
+- The step-4 rewrite script missed one call shape (`assert.deepEqual(shapedMessages(payload), …)`); the `tsc` error list and a grep for un-awaited calls caught it before the run.
+- `pnpm add -D esbuild@0.28.2` wrote an exact pin; it was changed to `^0.28.2` to match the other devDependencies.
+  The lockfile change also dropped `optional: true` from esbuild's snapshot, since it is now a direct dependency.
+- Live repro, run in step 5: `pi --model anthropic/claude-haiku-4-5 -ne --no-session --tools read,grep,find,ls -e ./src/index.ts -p "reply with exactly: PONG"` returned `PONG`; with `PI_ANTHROPIC_AUTH_DEBUG=all` it logged `before-provider-request` and `system-prompt-shaping`, so the Web Crypto header is accepted live and `process.env` still drives debug under Pi.
+- `pnpm run verify:public-types` passed; the declaration bundle is unaffected.
+- Pre-completion reviewer: FAIL, then WARN on the delta.
+  The FAIL was the record, not the code: acceptance criterion 3 still promised `options.env`, which the operator had descoped at planning time; at the operator's choice the #94 body was edited to strike that half with the reason and a link to the plan's Non-Goals.
+  The operator also took the reviewer's suggestion to export one `Environment` type (`b507c37`).
+  Reviewer warnings: the live repro was unrecorded (recorded above); a delta-round note that `src/process-environment.ts` was missing from AGENTS.md Local Files was a false positive (it is item 19).
+- The reviewer noted that `prepareOutgoing` now has an `await` between reading the pin and computing the target, so another request's rejection can raise the shared learned floor in between; harmless, because the rebuild still verifies against the pinned header.
