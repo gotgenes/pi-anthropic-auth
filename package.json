@@ -7,6 +7,10 @@
   },
   "packageManager": "pnpm@11.5.3",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./oauth-transport": "./src/oauth-transport.ts"
+  },
   "imports": {
     "#src/*": "./src/*",
     "#test/*": "./test/*"

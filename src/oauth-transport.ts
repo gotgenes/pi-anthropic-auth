@@ -1,3 +1,13 @@
+/**
+ * Anthropic Claude Pro/Max OAuth request shaping, as a `streamSimple` wrapper.
+ *
+ * This module is the package's public `@gotgenes/pi-anthropic-auth/oauth-transport`
+ * entry, so its exports are covered by semver.  Hosts other than Pi's coding
+ * agent (pi-durable, any pi-ai `Models` host) import it without installing
+ * `@earendil-works/pi-coding-agent`, which is only an optional peer: nothing
+ * this module imports may reach the coding agent at runtime
+ * (`test/package-exports.test.ts` pins that, Issue #93).
+ */
 import type {
   Api,
   AssistantMessageEventStream,
@@ -21,11 +31,11 @@ import { shapeAnthropicOAuthPayload } from "./request-shaping";
 const ANTHROPIC_OAUTH_TOKEN_MARKER = "sk-ant-oat";
 
 /**
- * The `streamSimple` handler shape Pi's `ProviderConfig` accepts.
+ * The `streamSimple` function shape the wrapper returns.
  *
- * It matches `ApiStreamSimpleFunction` from `@earendil-works/pi-ai` and is
- * intentionally wider than a single concrete model type because Pi registers
- * it per `Api`, not per model.
+ * It matches `ApiStreamSimpleFunction` from `@earendil-works/pi-ai`, the shape
+ * Pi's `ProviderConfig` accepts, and is intentionally wider than a single
+ * concrete model type because Pi registers it per `Api`, not per model.
  *
  * `context` is pi-ai's branded `TranscriptContext`, which only
  * `normalizeContext()` produces.  We never read it — the wrapper forwards it
@@ -45,6 +55,10 @@ export interface AnthropicOAuthStreamOptions {
    * Returns the billing header's `cc_entrypoint` label.  Called once per OAuth
    * request, so shaping and the billing-version sync build that request's
    * headers with one label; defaults to `DEFAULT_CLAUDE_CODE_ENTRYPOINT`.
+   *
+   * The label is sent verbatim in a header, so it must match
+   * `/^[a-z0-9][a-z0-9._-]*$/i`; Pi's config file is checked against that
+   * pattern, and a host supplying its own label owns the check.
    */
   readEntrypoint?: () => string;
 }
@@ -64,10 +78,21 @@ export function isAnthropicOAuthToken(
 }
 
 /**
- * Wraps Pi's built-in Anthropic `streamSimple` transport so OAuth request
- * shaping runs on **every** Anthropic call path, not only the main agent loop.
+ * Wraps pi-ai's Anthropic `streamSimple` transport with Claude Pro/Max OAuth
+ * request shaping.
  *
- * Pi only threads its `before_provider_request` hook into the interactive agent
+ * Shaping is gated on the request's `apiKey`: an Anthropic OAuth access token
+ * (`sk-ant-oat`) gets the billing header, the system prompt sanitizer, and a
+ * `fetch` wrapper that raises the header's Claude Code version, recovers from
+ * `claude_code_version_too_old` rejections, and carries the billing header on
+ * message-thread continuations.  Any other request reaches the delegate
+ * untouched.  A caller's own `onPayload` and `fetch` are composed, not
+ * replaced: the caller's `onPayload` runs first, and our shaping last.
+ * The wrapper throws nothing of its own; the delegate's stream carries every
+ * error.
+ *
+ * Pi extension host: the wrapper exists so OAuth request shaping runs on
+ * **every** Anthropic call path, not only the main agent loop.  Pi only threads its `before_provider_request` hook into the interactive agent
  * loop.  Built-in compaction/summarization reuses `agent.streamFunction`, so it
  * reaches this wrapper through `modelRuntime` but carries no hook-supplied
  * `onPayload`.  Without our shaping those OAuth requests reach Anthropic with
@@ -94,9 +119,10 @@ export function isAnthropicOAuthToken(
  * token, the payload passes through untouched, preserving Pi's normal
  * API-key and non-Anthropic transport behavior.
  *
- * @param delegate Pi's built-in Anthropic `streamSimple` transport, resolved
- *   at runtime by `resolveBuiltinAnthropicStreamSimple` (see
- *   `src/host-transport.ts`).  It is resolved directly rather than read out of
+ * @param delegate pi-ai's Anthropic `streamSimple` transport.  In Pi it is the
+ *   built-in transport, resolved at runtime by
+ *   `resolveBuiltinAnthropicStreamSimple` (see `src/host-transport.ts`).  It
+ *   is resolved directly rather than read out of
  *   the api registry: `anthropicMessagesApi()` is the non-deprecated handle
  *   pi's own `custom-provider-gitlab-duo` example uses, and reading from a
  *   registry this extension does not participate in would bind the delegate to
