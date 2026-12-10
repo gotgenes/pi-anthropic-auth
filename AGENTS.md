@@ -60,6 +60,7 @@ The current implementation does the following:
 10. Puts the billing header back on Pi's Anthropic message-thread continuations (pi-ai >=1.5.0), which Pi builds after `onPayload` without `system`: each continuation carries `system: [billing block]`, the shape Claude Code sends, so OAuth requests use Pi's threads like API-key requests (Issue #90, replacing the Issue #86 opt-out)
 11. Lets the user replace the billing header's default `cc_entrypoint=sdk-cli` label with the config file's `entrypoint` key, global or trusted-project, and shows the active label in `/anthropic-auth:status` (Issue #91)
 12. Publishes the wrapper as the `@gotgenes/pi-anthropic-auth/oauth-transport` entry, with `withAnthropicOAuthShaping(provider)` for apps built on pi-ai's `Models` rather than Pi (pi-durable), and makes `@earendil-works/pi-coding-agent` an optional peer (Issue #93)
+13. Keeps that entry free of Node-only APIs (Web Crypto hashing, a guarded `process.env` read), so a Cloudflare Worker runs it without `nodejs_compat`; a host without `process` gets the `PI_ANTHROPIC_AUTH_*` defaults (Issue #94)
 
 It wraps, but does not reimplement, Pi's built-in Anthropic streaming transport.
 The wrapper delegates to Pi's own built-in Anthropic `streamSimple` transport and injects two steps: an `onPayload` shaping step, and an `options.fetch` wrapper for the version reconciliation and rejection recovery, which need the built request's headers and the response.
@@ -140,6 +141,7 @@ Current source layout:
 16. `src/extra-provider-shaping.ts`: registers the wrapper on each provider the config names, never unregistering it, and records the naming layer and every config warning for the status command (Issue #70)
 17. `src/account-profile.ts`: looks up the Anthropic account behind a provider's OAuth login via `GET /api/oauth/profile`, never throwing, for the status command (Issue #80)
 18. `src/entrypoint-setting.ts`: resolves the billing header's `cc_entrypoint` label across the config layers — project, then global, then the `sdk-cli` default (Issue #91)
+19. `src/process-environment.ts`: the guarded `process.env` read behind every `PI_ANTHROPIC_AUTH_*` lookup, empty on a runtime without `process` (Issue #94)
 
 ### Project Skills
 
@@ -533,6 +535,8 @@ Current suites map roughly to:
 16. `test/thread-continuation.test.ts` — the continuation splice: byte-exact output, a `"system"` key nested in a tool input, and every body left alone (`create`, no `thread`, an existing `system`, invalid JSON, an array).
 17. `test/entrypoint-setting.test.ts` — the entrypoint label's layer precedence (project, then global, then the default) and each layer's replace-on-apply (Issue #91).
 18. `test/package-exports.test.ts` — the `./oauth-transport` export resolving to the source, and its import closure loading with `@earendil-works/pi-coding-agent` mocked to throw, against a control that the `.` entry reaches it (Issue #93).
+19. `test/billing-header.test.ts` — `buildBillingHeaderValue` against the `node:crypto` oracle for non-ASCII text and lone surrogates at sampled positions (Issue #94).
+20. `test/portable-transport.test.ts` — the `./oauth-transport` entry bundled with no Node builtin resolvable and run in a `node:vm` realm with only web-standard globals: a request, a version-rejection retry, and a thread continuation, against a control that the realm has no `process` or `require` (Issue #94).
 
 Priority areas for new tests:
 

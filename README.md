@@ -125,7 +125,8 @@ Limitations:
 
 - Only `streamSimple` is wrapped, so requests through `Provider.stream` are not shaped; `Models.streamSimple` and `Models.completeSimple` are.
 - The entry ships TypeScript source with a bundled declaration file, so it needs a bundler (esbuild, Vite, Wrangler); plain Node cannot load `.ts` from `node_modules`.
-- The shaping code imports `node:crypto` and reads `process.env` (`PI_ANTHROPIC_AUTH_DEBUG`, `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION`), so Cloudflare Workers need the `nodejs_compat` compatibility flag.
+- The shaping code uses only web-standard APIs (Web Crypto, `fetch`), so a Cloudflare Worker runs it without the `nodejs_compat` compatibility flag; a compatibility date of 2026-08-04 or later turns Node compatibility on anyway.
+  `PI_ANTHROPIC_AUTH_DEBUG` and `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION` are read from `process.env` only where it exists, so a host without Node compatibility gets the defaults: no debug logging and no version override.
   A `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION` that is not `X.Y.Z` fails each OAuth request, as in Pi.
 
 The exports listed above follow semver; every other path in the package is internal and may change in any release.

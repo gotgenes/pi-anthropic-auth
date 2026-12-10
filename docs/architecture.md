@@ -307,6 +307,10 @@ pi-observational-memory 3.1.x is the worked example: `resolveWorkerStreamSimple`
 Apps built on pi-ai's `Models` rather than Pi's coding agent (pi-durable in a Cloudflare Worker, Issue #93) import the wrapper from the package's `./oauth-transport` export.
 Its types ship as a declaration bundle rolled up at `prepack` (`dist/oauth-transport.d.ts`), its exports follow semver, and its import closure must not reach `@earendil-works/pi-coding-agent` at runtime, which is only an optional peer; `test/package-exports.test.ts` pins the closure and `scripts/verify-public-types.sh` type-checks a consumer against the packed tarball.
 
+The closure also uses no Node-only API, so a Cloudflare Worker runs it without `nodejs_compat` (Issue #94).
+The billing header is hashed with Web Crypto, whose bytes match `createHash("sha256")`, and every `PI_ANTHROPIC_AUTH_*` read goes through `processEnvironment()`, which returns an empty environment where `process` does not exist; a Node-free host therefore gets the defaults.
+`test/portable-transport.test.ts` pins both: it bundles the entry with esbuild on the `neutral` platform, where a `node:*` import cannot resolve, and drives a request, a version-rejection retry, and a thread continuation in a `node:vm` realm holding only web-standard globals.
+
 Such a host has no `registerProvider`: it installs providers into `Models`, and `Models.applyAuth` hands each request's resolved OAuth token to `provider.streamSimple` as `options.apiKey`, the value the token gate reads.
 `withAnthropicOAuthShaping(provider)` returns a copy of the provider whose `streamSimple` is the wrapper around the original, so the host's setup is `models.setProvider(withAnthropicOAuthShaping(anthropicProvider()))`.
 
@@ -335,7 +339,8 @@ The one exception is a mid-conversation notice that a section named `docs` was r
 - `src/oauth-transport.ts` — the token-gated `streamSimple` wrapper and `withAnthropicOAuthShaping`, the package's public `./oauth-transport` entry (Issue #93).
 - `src/request-shaping.ts` — the shaping pipeline applied via `onPayload`.
 - `src/anthropic-message.ts` — loose structural types for the `messages[]` entries that shaping and billing-header construction both read.
-- `src/billing-header.ts` — the `x-anthropic-billing-header` recipe, with the Claude Code version as an explicit parameter so the same header can be rebuilt at a different version, and the `cc_entrypoint` label as another, so it can come from the config file (Issue #91).
+- `src/billing-header.ts` — the `x-anthropic-billing-header` recipe, with the Claude Code version as an explicit parameter so the same header can be rebuilt at a different version, and the `cc_entrypoint` label as another, so it can come from the config file (Issue #91); hashed with Web Crypto, so it is `async` (Issue #94).
+- `src/process-environment.ts` — the guarded `process.env` read every `PI_ANTHROPIC_AUTH_*` lookup goes through, empty on a runtime without `process` (Issue #94).
 - `src/claude-code-version.ts` — the Claude Code version floor, its environment override, `claude-cli` user-agent parsing, and numeric version comparison (Issue #74), plus the floor learned from rejections (Issue #75).
 - `src/billing-version-sync.ts` — the per-request `fetch` wrapper that attaches the billing block to message-thread continuations (Issue #90), raises `cc_version` to pi's reported version at the wire (Issue #74), and retries or hints a `claude_code_version_too_old` rejection (Issue #75).
 - `src/thread-continuation.ts` — splices the billing block into a continuation body without `system`, as text, never re-serializing it (Issue #90).
