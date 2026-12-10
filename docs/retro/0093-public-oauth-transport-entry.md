@@ -52,3 +52,59 @@ After a WARN review, one docs commit narrowed the `docs`-section residual; an op
   The WARN found the README, architecture doc, and plan overstated the `docs` residual: an updated `docs` section drops only when it carries Pi's documentation anchors, and only the `Removed … "docs"` notice drops by name; it also flagged a run-on JSDoc line that ships in the declaration bundle.
 - Out of plan scope, at the operator's request before shipping: `docs(prompts)` removed `model:` from four prompt templates and moved both subagents from Sonnet to Opus, mirroring pi-packages `b77efd63` and its current agent pins; `Explore` guidance keeps `sonnet-5-5` by the operator's choice.
   `.pi/**` is outside the release scope, so it ships no version of its own.
+
+## Stage: Final Retrospective (2026-12-10T06:38:57Z)
+
+### Session summary
+
+One trunk session planned, implemented, shipped, and released #93 as v3.8.0: a public `./oauth-transport` entry with a rolled-up declaration bundle, an optional `pi-coding-agent` peer, and `withAnthropicOAuthShaping` for pi-ai `Models` hosts.
+The operator's questions during planning turned a packaging request into first-class pi-durable support, and an out-of-plan commit removed the prompt templates' model pins before shipping.
+
+### Observations
+
+#### What went well
+
+- Measuring the typing options in a throwaway consumer (0 vs 4/23 errors, and `NodeNext` failing) made the `types`-bundle decision a table rather than an argument, and the same measurement became step 3's killing mutation, which reproduced the 4 errors exactly.
+- Reading pi-durable's source (`generation.ts`, `HarnessOptions`, the `Extension` type) found the real gap: its `beforeProviderRequest` hook cannot reach `options.fetch`, so only a wrapped `Provider` keeps the billing header on thread continuations.
+  It also settled the optional-peer question twice with evidence (no provider seam in pi-durable's extensions).
+- The Sonnet-run reviewer caught a genuine semantic overstatement (the `docs` residual) by reading `decideSection` against the README prose.
+- `verify:public-types` pinned the optional peer with a real package-manager install (1 vs 0 `pi-coding-agent` directories) rather than a manifest-literal test.
+
+#### What caused friction (agent side)
+
+- `missing-context` — the first planning gates framed pi-durable from its README and the issue body, without reading `~/development/pi/pi/packages/durable`; the operator asked three times ("I don't understand the relationship", "Why must they point their bundler at that file?", "could we provide first-class support if we have a gap?") before the source read found the provider-level seam.
+  User-caught.
+  Impact: three extra explanation/gate rounds during planning and a re-gated design; no commit rework, because it landed before the plan commit.
+- `instruction-violation` — step 3 saved the green `package.json` with `cp` in the same tool batch as the mutating `Edit`, which `tdd-plan.md` forbids; the copy captured the mutation and the restore wrote it back.
+  Self-identified from the `diff` output and repaired by hand.
+  Impact: two extra tool calls; nothing committed wrong.
+- `instruction-violation` — the plan named `external: []` as a killing mutation without running it through the planning-time `rollup` prototype, as `plan-issue.md` requires; `rollup-plugin-dts` keeps bare specifiers external by default, so the mutation was vacuous.
+  Self-identified at execution.
+  Impact: one replacement mutation designed mid-step.
+- `missing-context` — the `docs` residual was written into the plan, README, and architecture doc from `shapeUpdatePart` alone, without reading `decideSection`'s anchor condition, so it overstated what drops.
+  Reviewer-caught.
+  Impact: follow-up commit 30e111c and a delta review.
+- `other` — the step-2 JSDoc `Edit` anchored mid-sentence and left a 142-character line in a comment that ships in the declaration bundle; the first repair moved the run-on down a line instead of fixing it.
+  Impact: two extra edits, folded into 30e111c.
+- `other` — after the release, npm served 404 for the 3.8.0 version and then its tarball for about 7 minutes after the `publish` job reported success; nine consecutive polling calls confirmed it was propagation lag.
+  Impact: about 7 minutes; correctly not re-running `publish`, which would have failed on the existing version.
+
+#### What caused friction (user side)
+
+- The operator's redirecting questions ("Why must they point their bundler at that file?", "could we provide first-class support") were the highest-leverage interventions of the session; stating "support pi-durable as a host, read its source" in the first message would have saved two rounds.
+- The model-pin removal arrived between the pre-completion WARN and shipping; landing it as its own commit kept it out of the issue's changelog, but it interleaved with the reviewer fixes.
+
+### Diagnostic details
+
+- **Model-performance correlation** — the main session ran entirely on `anthropic/claude-opus-5-5`.
+  The tidy-first assessor and the first pre-completion review ran on `claude-sonnet-5-5` (their pins at the time); both did judgment work well, the review catching the `docs` overstatement.
+  The delta review ran on `claude-opus-5-5` after `12dc5dd` moved the agent pins.
+  No `Explore` dispatch; the pi-durable trace stayed inline, which the `code-design` rule permits for a trace whose output is a design-bearing claim.
+- **Escalation-delay tracking** — the npm 404 took nine consecutive tool calls; each changed the probe (packument, tarball, cache-buster, `npm pack`, 3.7.0 control), so it was diagnosis rather than repetition, but a recorded propagation window would have made it two calls.
+- **Unused-tool detection** — for the pi-durable `missing-context`, the source clone was already on disk; no tool was missing, only the read.
+
+### Changes made
+
+1. `.pi/prompts/plan-issue.md`, Gather context step 3: the read-the-source rule now covers a project the report names as a consuming host, not only one it blames, and points Pi packages at the local clone `~/development/pi/pi` first (operator note).
+
+Proposed and declined: a `ship-issue.md` step 6b.2 note on npm's post-publish 404 window (about 7 minutes for v3.8.0).

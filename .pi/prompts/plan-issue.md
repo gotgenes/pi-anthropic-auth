@@ -52,7 +52,8 @@ Before investigating the issue, load skills relevant to the change:
    Sweep open PRs the same way (`gh pr list --state open`) — a third-party PR on the same module often carries a diagnosis the issue omits, and it becomes a close target at ship time.
    When the diagnosis attributes the defect to an upstream dependency, search that tracker before treating the mechanism as settled (`gh issue list --repo <owner/repo> --state all --search "<mechanism>"`; `earendil-works/pi` for Pi, `anthropics/claude-code` for Anthropic server behavior such as metering, rejections, and version gates).
    Verifying the source and verifying the maintainer's posture are different claims.
-   Searching the tracker is not reading the code: when the report blames a named project, read that project's source and the published tarball of the version the reporter ran (`pnpm view <pkg> dist.tarball`).
+   Searching the tracker is not reading the code: when the report blames or names a project (a dependency it blames, or a host that consumes this package), read that project's source and the published tarball of the version the reporter ran (`pnpm view <pkg> dist.tarball`).
+   For a Pi package (`pi-ai`, `pi-coding-agent`, `pi-durable`, ...), read the source in the local clone at `~/development/pi/pi` first.
    When the design rests on the dependency's internal behavior rather than its API, also read that mechanism in the tracking checkout (`~/development/pi/pi` for Pi) and confirm it is unchanged from the pinned version.
    The tracker answers the maintainer's posture; the checkout answers whether the code already moved.
 4. Open the source files most relevant to the change and skim them before writing.
