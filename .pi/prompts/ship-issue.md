@@ -1,5 +1,4 @@
 ---
-model: anthropic/claude-sonnet-5-5, opencode-go/deepseek-v4-flash
 description: Push, close a GitHub issue with a summary, and dispatch the release
 ---
 
