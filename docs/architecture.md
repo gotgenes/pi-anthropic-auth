@@ -315,7 +315,7 @@ pi-durable's `beforeProviderRequest` hook sees only the request body, like Pi's 
 pi-durable sends a `sessionId` with every request, so message threads are on, and a body-only hook would leave every continuation without the billing header (Issue #90).
 
 The prompt sanitizer rewrites only a block carrying Pi's default preamble, so a host's own prompt passes through untouched.
-The one exception is a host section named `docs`, which the section rules drop from mid-conversation updates whatever the host.
+The one exception is a mid-conversation notice that a section named `docs` was removed, which the section rules drop by name whatever the host; an updated `docs` section is dropped only when it carries Pi's documentation wording.
 
 ## What stays untouched
 

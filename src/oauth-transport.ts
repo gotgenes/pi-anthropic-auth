@@ -128,8 +128,9 @@ export function withAnthropicOAuthShaping(
  * error.
  *
  * Pi extension host: the wrapper exists so OAuth request shaping runs on
- * **every** Anthropic call path, not only the main agent loop.  Pi only threads its `before_provider_request` hook into the interactive agent
- * loop.  Built-in compaction/summarization reuses `agent.streamFunction`, so it
+ * **every** Anthropic call path, not only the main agent loop.  Pi only
+ * threads its `before_provider_request` hook into the interactive agent loop.
+ * Built-in compaction/summarization reuses `agent.streamFunction`, so it
  * reaches this wrapper through `modelRuntime` but carries no hook-supplied
  * `onPayload`.  Without our shaping those OAuth requests reach Anthropic with
  * no Claude Code billing header and are classified as third-party app usage,

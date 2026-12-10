@@ -188,7 +188,7 @@ A second subscription registered under another provider id gets the same call, a
 pi-durable's prompt is the host's own sections plus `codemode`.
 `shapeSystemBlocks` rewrites only a block carrying Pi's preamble, and its unrecognized-preamble warning needs all of `tools`, `rules`, and `docs`, so a pi-durable prompt passes through untouched and silently.
 The billing header, the `cc_version` raise, the rejection retry, and the continuation splice are what such a host gets.
-One residual: `shapeSystemUpdateText` applies the section rule table by name, so a host section literally named `docs` would be dropped from mid-conversation section updates.
+One residual: `shapeSystemUpdateText` drops a `Removed system prompt section "docs".` notice by name, so a host that removes a section literally named `docs` loses that notice; an updated `docs` section is dropped only when it carries Pi's documentation anchors (corrected after the pre-completion review, which found the first wording overstated).
 The README states it; no option is added until a host hits it.
 
 ### Edge cases

@@ -119,13 +119,14 @@ A caller's own `onPayload` and `fetch` still run, and the wrapper throws nothing
 Each wrapped provider remembers the Claude Code version floor Anthropic names in a `claude_code_version_too_old` rejection, so only the first request after a floor rise pays a retry.
 
 What a non-Pi host gets is the billing header, the Claude Code version raise and rejection recovery, and the billing header on message-thread continuations.
-The system prompt sanitizer only rewrites Pi's own default prompt, so your prompt passes through unchanged, with one exception: a prompt section you name `docs` is dropped from mid-conversation section updates.
+The system prompt sanitizer only rewrites Pi's own default prompt and wording, so your prompt passes through unchanged, with one exception: when a mid-conversation update removes a section you named `docs`, the removal notice is dropped, because the sanitizer takes it for Pi's documentation section.
 
 Limitations:
 
 - Only `streamSimple` is wrapped, so requests through `Provider.stream` are not shaped; `Models.streamSimple` and `Models.completeSimple` are.
 - The entry ships TypeScript source with a bundled declaration file, so it needs a bundler (esbuild, Vite, Wrangler); plain Node cannot load `.ts` from `node_modules`.
 - The shaping code imports `node:crypto` and reads `process.env` (`PI_ANTHROPIC_AUTH_DEBUG`, `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION`), so Cloudflare Workers need the `nodejs_compat` compatibility flag.
+  A `PI_ANTHROPIC_AUTH_CLAUDE_CODE_VERSION` that is not `X.Y.Z` fails each OAuth request, as in Pi.
 
 The exports listed above follow semver; every other path in the package is internal and may change in any release.
 
