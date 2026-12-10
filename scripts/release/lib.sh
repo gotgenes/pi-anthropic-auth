@@ -56,6 +56,7 @@ CLIFF_EXCLUDED_PATHS=(
   "pnpm-lock.yaml"
   "pnpm-workspace.yaml"
   "prek.toml"
+  "rollup.dts.config.mjs"
   "tsconfig.json"
 )
 

@@ -9,7 +9,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./oauth-transport": "./src/oauth-transport.ts"
+    "./oauth-transport": {
+      "types": "./dist/oauth-transport.d.ts",
+      "default": "./src/oauth-transport.ts"
+    }
   },
   "imports": {
     "#src/*": "./src/*",
@@ -17,6 +20,7 @@
   },
   "files": [
     "src",
+    "dist/oauth-transport.d.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -43,6 +47,9 @@
     "access": "public"
   },
   "scripts": {
+    "build:types": "rollup -c rollup.dts.config.mjs",
+    "prepack": "pnpm run build:types",
+    "verify:public-types": "bash scripts/verify-public-types.sh",
     "check": "tsc --noEmit",
     "fallow": "fallow",
     "fallow:audit": "fallow audit",
@@ -71,6 +78,8 @@
     "eslint": "^10.4.1",
     "fallow": "^2.91.0",
     "globals": "^17.6.0",
+    "rollup": "^4.70.2",
+    "rollup-plugin-dts": "^6.5.1",
     "rumdl": "^0.2.14",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.61.0",

@@ -31,6 +31,12 @@ jobs:
       - name: Test
         run: pnpm run test
 
+      # Packs the tarball and type-checks a consumer against the public
+      # `./oauth-transport` entry, so a broken `prepack` is red here rather
+      # than in the release's `publish` job (Issue #93).
+      - name: Verify public types
+        run: pnpm run verify:public-types
+
       - name: Fallow audit
         if: github.event_name == 'pull_request'
         run: pnpm fallow audit --base origin/${{ github.base_ref }}
