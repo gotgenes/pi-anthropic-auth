@@ -5,7 +5,8 @@
 #
 #   1. pnpm pack: triggers prepack -> build:types -> dist/oauth-transport.d.ts
 #   2. the declaration bundle is self-contained and carries the public surface
-#   3. a throwaway consumer installs the tarball and pi-ai, nothing else
+#   3. a throwaway consumer installs the tarball and pi-ai, nothing else, and
+#      the optional pi-coding-agent peer stays uninstalled
 #   4. tsc type-checks a probe under strict consumer settings
 #
 # Usage:
@@ -65,6 +66,14 @@ pnpm --dir "$CONSUMER" --ignore-workspace --ignore-scripts add \
   "$TARBALL" \
   "@earendil-works/pi-ai@$PI_AI_VERSION" \
   >/dev/null
+
+# pnpm auto-installs a required peer; the coding agent is optional, because
+# only the "." extension entry imports it.
+if compgen -G "$CONSUMER/node_modules/.pnpm/@earendil-works+pi-coding-agent@*" >/dev/null; then
+  echo "FAIL: installing the package pulled in @earendil-works/pi-coding-agent; mark it optional in peerDependenciesMeta" >&2
+  exit 1
+fi
+echo "OK: the consumer has no @earendil-works/pi-coding-agent"
 
 # --- 4. Type-check a probe under strict consumer settings ------------------
 # noUncheckedIndexedAccess and exactOptionalPropertyTypes are stricter than
