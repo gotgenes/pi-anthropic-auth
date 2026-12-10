@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.8.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.7.0...v3.8.0) (2026-12-10)
+
+
+### Features
+
+* export the OAuth transport as @gotgenes/pi-anthropic-auth/oauth-transport ([9fab772](https://github.com/gotgenes/pi-anthropic-auth/commit/9fab7727e3d5d89b52f9fe3b5466660c9605a3a6))
+* ship type declarations for the oauth-transport entry ([7fc121c](https://github.com/gotgenes/pi-anthropic-auth/commit/7fc121c4a8a910e7a50fab4a23b860de5a0e160f))
+* stop installing pi-coding-agent for hosts that use only the OAuth transport ([d5e8430](https://github.com/gotgenes/pi-anthropic-auth/commit/d5e8430a0cd198233f2a13fcfb5227963fea9740))
+* add withAnthropicOAuthShaping for pi-ai Models hosts such as pi-durable ([332cf26](https://github.com/gotgenes/pi-anthropic-auth/commit/332cf266ee5d343cfe0084ec0164ce50f4e2de23))
+
+### Documentation
+
+* document the oauth-transport entry for pi-ai hosts ([#93](https://github.com/gotgenes/pi-anthropic-auth/issues/93)) ([87a621e](https://github.com/gotgenes/pi-anthropic-auth/commit/87a621e7dcdc05490b5c8bc2b8128826ecc0d34b))
+* narrow the docs-section residual for non-Pi hosts ([#93](https://github.com/gotgenes/pi-anthropic-auth/issues/93)) ([30e111c](https://github.com/gotgenes/pi-anthropic-auth/commit/30e111c83d9f3e0d7e46ceaceff3986880d74245))
+
 ## [3.7.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.6.0...v3.7.0) (2026-11-26)
 
 
