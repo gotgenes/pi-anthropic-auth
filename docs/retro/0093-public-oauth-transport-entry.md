@@ -108,3 +108,8 @@ The operator's questions during planning turned a packaging request into first-c
 1. `.pi/prompts/plan-issue.md`, Gather context step 3: the read-the-source rule now covers a project the report names as a consuming host, not only one it blames, and points Pi packages at the local clone `~/development/pi/pi` first (operator note).
 
 Proposed and declined: a `ship-issue.md` step 6b.2 note on npm's post-publish 404 window (about 7 minutes for v3.8.0).
+
+2. Filed [#94] after the retro: run the transport without `nodejs_compat` by hashing with Web Crypto (`crypto.subtle.digest`, async) and reading `PI_ANTHROPIC_AUTH_*` from the request's `options.env` before a guarded `process.env`, as pi-ai's `getProviderEnvValue` does.
+   Whether a pi-durable host can drop the flag entirely is open, since pi-durable's own Workers tests enable it.
+
+[#94]: https://github.com/gotgenes/pi-anthropic-auth/issues/94
