@@ -12,6 +12,7 @@ import type {
   Api,
   AssistantMessageEventStream,
   Model,
+  Provider,
   SimpleStreamOptions,
   TranscriptContext,
 } from "@earendil-works/pi-ai";
@@ -75,6 +76,41 @@ export function isAnthropicOAuthToken(
   return (
     typeof apiKey === "string" && apiKey.includes(ANTHROPIC_OAUTH_TOKEN_MARKER)
   );
+}
+
+/**
+ * Returns a copy of a pi-ai Anthropic `Provider` whose `streamSimple` applies
+ * Claude Pro/Max OAuth request shaping; every other member is the original's.
+ *
+ * This is the one-line setup for a pi-ai `Models` host such as pi-durable,
+ * which installs providers rather than registering a transport:
+ *
+ * ```ts
+ * models.setProvider(withAnthropicOAuthShaping(anthropicProvider()));
+ * ```
+ *
+ * `Models` resolves the OAuth token into the request's `apiKey` before it
+ * calls `streamSimple`, which is what the wrapper gates on.  One learned
+ * Claude Code floor is shared by every request through the returned provider.
+ * Only `streamSimple` is wrapped: requests through `Provider.stream` pass
+ * through unshaped.
+ *
+ * @param provider an `anthropic-messages` provider, such as pi-ai's
+ *   `anthropicProvider()`.
+ * @param options See {@link AnthropicOAuthStreamOptions}.
+ */
+export function withAnthropicOAuthShaping(
+  provider: Provider<"anthropic-messages">,
+  options?: AnthropicOAuthStreamOptions,
+): Provider<"anthropic-messages"> {
+  // An arrow rather than the bare method, so a provider whose members use
+  // `this` keeps working.
+  const streamSimple = createAnthropicOAuthStreamSimple(
+    (model, context, streamOptions) =>
+      provider.streamSimple(model, context, streamOptions),
+    options,
+  );
+  return { ...provider, streamSimple };
 }
 
 /**

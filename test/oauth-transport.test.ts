@@ -3,6 +3,7 @@ import type {
   Api,
   AssistantMessageEventStream,
   Model,
+  Provider,
   SimpleStreamOptions,
   TranscriptContext,
 } from "@earendil-works/pi-ai";
@@ -12,6 +13,7 @@ import { CLAUDE_CODE_VERSION } from "#src/claude-code-version";
 import {
   createAnthropicOAuthStreamSimple,
   isAnthropicOAuthToken,
+  withAnthropicOAuthShaping,
 } from "#src/oauth-transport";
 import { buildExpectedBillingHeader } from "#test/billing-header-fixtures";
 import {
@@ -413,5 +415,117 @@ describe("entrypoint label", () => {
     await resolveOnPayload(capturing.calls)(samplePayload(), MODEL);
 
     assert.equal(reads, 0);
+  });
+});
+
+// pi-ai `Models` hosts such as pi-durable install providers rather than
+// registering a transport, so the helper wraps a whole `Provider`.
+describe("withAnthropicOAuthShaping", () => {
+  const USER_TEXT = "Summarize the repository status.";
+
+  let calls: CapturingDelegate["calls"];
+  let provider: Provider<"anthropic-messages">;
+
+  beforeEach(() => {
+    const capturing = createCapturingDelegate();
+    calls = capturing.calls;
+    // Only the members the helper copies or replaces; `Models` owns the rest.
+    provider = {
+      id: "anthropic",
+      name: "Anthropic",
+      auth: { apiKey: { resolve: () => undefined } },
+      getModels: () => [MODEL],
+      stream: () => STREAM_STUB,
+      streamSimple: capturing.delegate,
+    } as unknown as Provider<"anthropic-messages">;
+  });
+
+  function withoutStreamSimple(
+    candidate: Provider<"anthropic-messages">,
+  ): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(candidate).filter(([key]) => key !== "streamSimple"),
+    );
+  }
+
+  test("keeps every other provider member", () => {
+    const shaped = withAnthropicOAuthShaping(provider);
+
+    assert.deepEqual(
+      withoutStreamSimple(shaped),
+      withoutStreamSimple(provider),
+    );
+    assert.notEqual(shaped.streamSimple, provider.streamSimple);
+  });
+
+  test("shapes OAuth requests through the original transport", async () => {
+    const result = withAnthropicOAuthShaping(provider).streamSimple(
+      MODEL,
+      CONTEXT,
+      { apiKey: OAUTH_TOKEN },
+    );
+
+    assert.equal(result, STREAM_STUB);
+    assert.equal(calls.length, 1);
+    const shaped = await resolveOnPayload(calls)(samplePayload(), MODEL);
+    assert.equal(
+      systemTexts(shaped)[0],
+      buildExpectedBillingHeader(USER_TEXT, CLAUDE_CODE_VERSION, "sdk-cli"),
+    );
+  });
+
+  test("leaves API-key requests untouched", async () => {
+    withAnthropicOAuthShaping(provider).streamSimple(MODEL, CONTEXT, {
+      apiKey: API_KEY,
+    });
+
+    const input = samplePayload();
+    assert.equal(await resolveOnPayload(calls)(input, MODEL), input);
+    assert.equal(calls[0]?.options?.fetch, undefined);
+  });
+
+  test("shares one learned floor across the provider's requests", async () => {
+    const shapedProvider = withAnthropicOAuthShaping(provider);
+    const sentBodies: string[] = [];
+    const responses = [
+      claudeCodeVersionTooOldResponse("2.9.0"),
+      okResponse(),
+      okResponse(),
+    ];
+    const callerFetch = ((_input: unknown, init?: RequestInit) => {
+      sentBodies.push(typeof init?.body === "string" ? init.body : "");
+      const response = responses.shift();
+      assert.ok(response);
+      return Promise.resolve(response);
+    }) as typeof fetch;
+
+    for (const index of [0, 1]) {
+      shapedProvider.streamSimple(MODEL, CONTEXT, {
+        apiKey: OAUTH_TOKEN,
+        fetch: callerFetch,
+      });
+      const options = calls[index]?.options;
+      const shaped = await options?.onPayload?.(samplePayload(), MODEL);
+      assert.ok(options?.fetch);
+      await options.fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        body: JSON.stringify(shaped),
+      });
+    }
+
+    assert.equal(sentBodies.length, 3);
+    assert.match(sentBodies[2] ?? "", /cc_version=2\.9\.0\./);
+  });
+
+  test("passes the entrypoint label through", async () => {
+    withAnthropicOAuthShaping(provider, {
+      readEntrypoint: () => "cli",
+    }).streamSimple(MODEL, CONTEXT, { apiKey: OAUTH_TOKEN });
+
+    const shaped = await resolveOnPayload(calls)(samplePayload(), MODEL);
+    assert.equal(
+      systemTexts(shaped)[0],
+      buildExpectedBillingHeader(USER_TEXT, CLAUDE_CODE_VERSION, "cli"),
+    );
   });
 });

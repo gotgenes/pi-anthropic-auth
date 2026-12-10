@@ -22,6 +22,7 @@ PUBLIC_SYMBOLS=(
   isAnthropicOAuthToken
   AnthropicOAuthStreamOptions
   AnthropicStreamSimple
+  withAnthropicOAuthShaping
 )
 
 # --- 1. Pack the real tarball (prepack regenerates the declarations) -------
@@ -97,12 +98,19 @@ JSON
 
 cat >"$CONSUMER/probe.ts" <<'TS'
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/compat";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import {
   type AnthropicOAuthStreamOptions,
   type AnthropicStreamSimple,
   createAnthropicOAuthStreamSimple,
   isAnthropicOAuthToken,
+  withAnthropicOAuthShaping,
 } from "@gotgenes/pi-anthropic-auth/oauth-transport";
+
+// A pi-ai Models host, the way pi-durable is wired.
+const models = createModels();
+models.setProvider(withAnthropicOAuthShaping(anthropicProvider(), { readEntrypoint: () => "sdk-cli" }));
 
 const options: AnthropicOAuthStreamOptions = { readEntrypoint: () => "sdk-cli" };
 const streamSimple: AnthropicStreamSimple = createAnthropicOAuthStreamSimple(
