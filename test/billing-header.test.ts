@@ -19,18 +19,18 @@ describe("buildBillingHeaderValue", () => {
     ];
 
     for (const [label, text] of cases) {
-      test(label, () => {
+      test(label, async () => {
         assert.equal(
-          buildBillingHeaderValue(text, CLAUDE_CODE_VERSION, "sdk-cli"),
+          await buildBillingHeaderValue(text, CLAUDE_CODE_VERSION, "sdk-cli"),
           buildExpectedBillingHeader(text, CLAUDE_CODE_VERSION, "sdk-cli"),
         );
       });
     }
   });
 
-  test("returns undefined when there is no text to hash", () => {
+  test("returns undefined when there is no text to hash", async () => {
     assert.equal(
-      buildBillingHeaderValue("", CLAUDE_CODE_VERSION, "sdk-cli"),
+      await buildBillingHeaderValue("", CLAUDE_CODE_VERSION, "sdk-cli"),
       undefined,
     );
   });

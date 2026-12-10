@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { MessageParam } from "./anthropic-message";
 
 // ---------------------------------------------------------------------------
@@ -12,6 +11,11 @@ import type { MessageParam } from "./anthropic-message";
 // The recipe below must match what Anthropic's backend expects.  The version
 // is a parameter rather than a module constant so the transport can rebuild
 // the same header at a different version (see `src/claude-code-version.ts`).
+//
+// Hashing uses Web Crypto rather than `node:crypto`, so the public
+// `./oauth-transport` entry runs on runtimes without Node APIs, such as a
+// Cloudflare Worker without Node compat (Issue #94).  Its bytes match
+// `createHash("sha256")` over the same string.
 // ---------------------------------------------------------------------------
 
 /** Salt used in the billing header suffix hash. */
@@ -70,26 +74,24 @@ export function getFirstUserText(messages: MessageParam[]): string {
  * header's `cch` field is derived from it.  The `entrypoint` label is plain
  * text: neither hash reads it.
  */
-export function buildBillingHeaderValue(
+export async function buildBillingHeaderValue(
   messageText: string,
   claudeCodeVersion: string,
   entrypoint: string,
-): string | undefined {
+): Promise<string | undefined> {
   if (!messageText) {
     return undefined;
   }
 
-  const cch = createHash("sha256")
-    .update(messageText)
-    .digest("hex")
-    .slice(0, 5);
+  const cch = (await sha256Hex(messageText)).slice(0, 5);
   const sampledCharacters = BILLING_HEADER_POSITIONS.map(
     (index) => messageText[index] || "0",
   ).join("");
-  const suffix = createHash("sha256")
-    .update(`${BILLING_HEADER_SALT}${sampledCharacters}${claudeCodeVersion}`)
-    .digest("hex")
-    .slice(0, 3);
+  const suffix = (
+    await sha256Hex(
+      `${BILLING_HEADER_SALT}${sampledCharacters}${claudeCodeVersion}`,
+    )
+  ).slice(0, 3);
 
   return [
     BILLING_HEADER_MARKER,
@@ -97,4 +99,15 @@ export function buildBillingHeaderValue(
     `cc_entrypoint=${entrypoint};`,
     `cch=${cch};`,
   ].join(" ");
+}
+
+/** Lowercase hex SHA-256 of the string's UTF-8 bytes. */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }

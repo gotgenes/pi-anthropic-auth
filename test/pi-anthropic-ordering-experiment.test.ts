@@ -49,13 +49,13 @@ function createShapingPayload(
  * Returning the nested shape lets a test pin both how many assistant messages
  * shaping produced and what each one carries in a single assertion.
  */
-function shapedAssistantBlockTypes(
+async function shapedAssistantBlockTypes(
   assistantContent: unknown[],
   trailingMessages: unknown[] = [],
-): string[][] {
-  const shaped = shapeAnthropicOAuthPayload(
+): Promise<string[][]> {
+  const shaped = (await shapeAnthropicOAuthPayload(
     createShapingPayload(assistantContent, trailingMessages),
-  ) as { messages: Array<{ role: string; content: Array<{ type: string }> }> };
+  )) as { messages: Array<{ role: string; content: Array<{ type: string }> }> };
 
   return shaped.messages
     .filter((message) => message.role === "assistant")
@@ -274,11 +274,11 @@ test("experiment: Pi serializer preserves interleaved thinking between tool_use 
   ]);
 });
 
-test("shaping leaves assistant text trailing tool_use blocks in place", () => {
+test("shaping leaves assistant text trailing tool_use blocks in place", async () => {
   // Anthropic accepts this ordering; measured 200 OK across every model this
   // extension serves, which is why the split that used to rewrite it is gone
   // (Issue #66).
-  const blockTypes = shapedAssistantBlockTypes(
+  const blockTypes = await shapedAssistantBlockTypes(
     [
       {
         type: "tool_use",
@@ -321,8 +321,8 @@ test("shaping leaves assistant text trailing tool_use blocks in place", () => {
   assert.deepEqual(blockTypes, [["tool_use", "tool_use", "text"]]);
 });
 
-test("shaping leaves text-first assistant ordering unchanged", () => {
-  const blockTypes = shapedAssistantBlockTypes([
+test("shaping leaves text-first assistant ordering unchanged", async () => {
+  const blockTypes = await shapedAssistantBlockTypes([
     {
       type: "text",
       text: "I checked your home directory and looked for PDF files.",
@@ -344,11 +344,11 @@ test("shaping leaves text-first assistant ordering unchanged", () => {
   assert.deepEqual(blockTypes, [["text", "tool_use", "tool_use"]]);
 });
 
-test("shaping preserves interleaved thinking blocks in an assistant turn", () => {
+test("shaping preserves interleaved thinking blocks in an assistant turn", async () => {
   // Anthropic signs `thinking` blocks and rejects the next request when the
   // latest assistant turn's signed blocks move relative to the content they
   // were produced against (Issue #66).  Shaping must leave the turn alone.
-  const blockTypes = shapedAssistantBlockTypes(
+  const blockTypes = await shapedAssistantBlockTypes(
     [
       { type: "thinking", thinking: "t1", signature: "sig-1" },
       {

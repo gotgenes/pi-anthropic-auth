@@ -88,7 +88,7 @@ export function createBillingVersionSync(
    * The billing header for the recorded conversation at `version`, or
    * `undefined` when no first user text was recorded.
    */
-  function headerAt(version: string): string | undefined {
+  function headerAt(version: string): Promise<string | undefined> {
     return buildBillingHeaderValue(firstUserText, version, entrypoint);
   }
 
@@ -99,15 +99,17 @@ export function createBillingVersionSync(
    * Every bail-out is deliberate: we never construct a body we cannot verify
    * against the exact header string shaping emitted moments earlier.
    */
-  function rebuildBody(
+  async function rebuildBody(
     body: BodyInit | null | undefined,
     fromVersion: string,
     toVersion: string,
-  ): string | undefined {
+  ): Promise<string | undefined> {
     if (!firstUserText || typeof body !== "string") return undefined;
 
-    const fromHeader = headerAt(fromVersion);
-    const toHeader = headerAt(toVersion);
+    const [fromHeader, toHeader] = await Promise.all([
+      headerAt(fromVersion),
+      headerAt(toVersion),
+    ]);
     if (!fromHeader || !toHeader || !body.includes(fromHeader)) {
       return undefined;
     }
@@ -131,7 +133,7 @@ export function createBillingVersionSync(
   const syncFetch = (async (input, init) => {
     const dispatch = baseFetch ?? globalThis.fetch;
     const userAgent = readUserAgent(input, init);
-    const { init: sentInit, version: sentVersion } = prepareOutgoing(
+    const { init: sentInit, version: sentVersion } = await prepareOutgoing(
       init,
       userAgent,
     );
@@ -151,7 +153,7 @@ export function createBillingVersionSync(
       });
     }
 
-    const recovery = planRecovery(rejection, sentInit?.body, sentVersion);
+    const recovery = await planRecovery(rejection, sentInit?.body, sentVersion);
     if (recovery.kind === "hint") {
       return hintedResponse(response, rejection, recovery.reason);
     }
@@ -166,7 +168,7 @@ export function createBillingVersionSync(
     if (!retryRejection) return retried;
 
     // One retry only: a second rejection is explained, never chased.
-    const second = planRecovery(
+    const second = await planRecovery(
       retryRejection,
       recovery.body,
       recovery.requiredVersion,
@@ -188,16 +190,16 @@ export function createBillingVersionSync(
    * raised from the pin to {@link targetVersion} when that can be verified,
    * and otherwise goes out at the pin.
    */
-  function prepareOutgoing(
+  async function prepareOutgoing(
     init: RequestInit | undefined,
     userAgent: string | undefined,
-  ): { init: RequestInit | undefined; version: string } {
+  ): Promise<{ init: RequestInit | undefined; version: string }> {
     const pinned = resolveClaudeCodeVersion();
-    const attached = attachToContinuation(init?.body, pinned);
+    const attached = await attachToContinuation(init?.body, pinned);
     const body = attached ?? init?.body;
     const target = targetVersion(userAgent);
     const upgraded =
-      target === pinned ? undefined : rebuildBody(body, pinned, target);
+      target === pinned ? undefined : await rebuildBody(body, pinned, target);
     const sentBody = upgraded ?? attached;
     const sentInit =
       sentBody === undefined ? init : { ...init, body: sentBody };
@@ -213,12 +215,12 @@ export function createBillingVersionSync(
    * a message-thread continuation without `system` and a header can be built
    * for the recorded conversation; otherwise `undefined`.
    */
-  function attachToContinuation(
+  async function attachToContinuation(
     body: BodyInit | null | undefined,
     version: string,
-  ): string | undefined {
+  ): Promise<string | undefined> {
     if (typeof body !== "string") return undefined;
-    const header = headerAt(version);
+    const header = await headerAt(version);
     return header === undefined
       ? undefined
       : withBillingBlockOnContinuation(body, header);
@@ -232,11 +234,11 @@ export function createBillingVersionSync(
    * next request goes out at it.  An explicit user pin is absolute, so it is
    * neither retried nor taught to the floor.
    */
-  function planRecovery(
+  async function planRecovery(
     rejection: ClaudeCodeVersionRejection,
     sentBody: BodyInit | null | undefined,
     sentVersion: string,
-  ): Recovery {
+  ): Promise<Recovery> {
     const required = rejection.requiredVersion;
     if (hasClaudeCodeVersionOverride()) {
       return hint({
@@ -249,7 +251,7 @@ export function createBillingVersionSync(
       return hint({ kind: "set-override", requiredVersion: undefined });
 
     learnedFloor.learn(required);
-    const body = rebuildBody(sentBody, sentVersion, required);
+    const body = await rebuildBody(sentBody, sentVersion, required);
     if (body === undefined) {
       return hint({ kind: "set-override", requiredVersion: required });
     }

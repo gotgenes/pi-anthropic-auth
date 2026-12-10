@@ -208,10 +208,10 @@ function shouldLogRequestDebug(messages: MessageParam[]): boolean {
  *   billing-version sync must build its headers with the same label, or it
  *   cannot find the header shaping emitted (Issue #91).
  */
-export function shapeAnthropicOAuthPayload(
+export async function shapeAnthropicOAuthPayload(
   payload: unknown,
   entrypoint: string = DEFAULT_CLAUDE_CODE_ENTRYPOINT,
-): unknown {
+): Promise<unknown> {
   if (!isAnthropicMessagesPayload(payload)) {
     return payload;
   }
@@ -222,7 +222,7 @@ export function shapeAnthropicOAuthPayload(
   const shapedSystem = Array.isArray(payload.system)
     ? shapeSystemBlocks(payload.system as TextBlock[])
     : payload.system;
-  const billingHeader = buildBillingHeaderValue(
+  const billingHeader = await buildBillingHeaderValue(
     getFirstUserText(normalizedMessages),
     resolveClaudeCodeVersion(),
     entrypoint,
