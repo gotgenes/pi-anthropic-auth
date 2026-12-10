@@ -20,6 +20,9 @@ importers:
       '@types/node':
         specifier: ^22.15.3
         version: 22.20.4
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^10.4.1
         version: 10.11.0(jiti@2.7.0)
@@ -2792,7 +2795,6 @@ snapshots:
       '@esbuild/win32-arm64': 0.28.2
       '@esbuild/win32-ia32': 0.28.2
       '@esbuild/win32-x64': 0.28.2
-    optional: true
 
   escape-string-regexp@4.0.0: {}
 

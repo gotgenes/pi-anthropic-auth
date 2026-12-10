@@ -19,6 +19,11 @@
 // (measured live on pi 0.99.1; no floor named).
 // ---------------------------------------------------------------------------
 
+import { processEnvironment } from "./process-environment";
+
+/** The environment the version override is read from. */
+type Environment = Readonly<Record<string, string | undefined>>;
+
 /**
  * Claude Code version string embedded in the billing header.
  *
@@ -52,7 +57,7 @@ const CLAUDE_CODE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
  * silently sending the bundled version the user was trying to replace.
  */
 export function resolveClaudeCodeVersion(
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: Environment = processEnvironment(),
 ): string {
   const configuredVersion = environment[CLAUDE_CODE_VERSION_ENV]?.trim();
   if (!configuredVersion) {
@@ -73,7 +78,7 @@ export function resolveClaudeCodeVersion(
  * leave a user's pin alone rather than raising it from Pi's reported version.
  */
 export function hasClaudeCodeVersionOverride(
-  environment: NodeJS.ProcessEnv = process.env,
+  environment: Environment = processEnvironment(),
 ): boolean {
   return Boolean(environment[CLAUDE_CODE_VERSION_ENV]?.trim());
 }

@@ -1,4 +1,8 @@
+import { processEnvironment } from "./process-environment";
+
 type DebugMode = "off" | "all" | "tool-use";
+
+const DEBUG_ENV = "PI_ANTHROPIC_AUTH_DEBUG";
 
 function getDebugMode(value: string | undefined): DebugMode {
   if (!value) return "off";
@@ -21,12 +25,16 @@ function getDebugMode(value: string | undefined): DebugMode {
   }
 }
 
+function currentDebugMode(): DebugMode {
+  return getDebugMode(processEnvironment()[DEBUG_ENV]);
+}
+
 export function isDebugEnabled(): boolean {
-  return getDebugMode(process.env.PI_ANTHROPIC_AUTH_DEBUG) !== "off";
+  return currentDebugMode() !== "off";
 }
 
 export function isToolUseOnlyDebugEnabled(): boolean {
-  return getDebugMode(process.env.PI_ANTHROPIC_AUTH_DEBUG) === "tool-use";
+  return currentDebugMode() === "tool-use";
 }
 
 export function debugLog(scope: string, data: unknown): void {
