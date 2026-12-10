@@ -85,6 +85,14 @@ export function createBillingVersionSync(
   let firstUserText = "";
 
   /**
+   * The billing header for the recorded conversation at `version`, or
+   * `undefined` when no first user text was recorded.
+   */
+  function headerAt(version: string): string | undefined {
+    return buildBillingHeaderValue(firstUserText, version, entrypoint);
+  }
+
+  /**
    * Returns `body` with its billing header moved from `fromVersion` to
    * `toVersion`, or `undefined` when the body cannot be rebuilt.
    *
@@ -98,16 +106,8 @@ export function createBillingVersionSync(
   ): string | undefined {
     if (!firstUserText || typeof body !== "string") return undefined;
 
-    const fromHeader = buildBillingHeaderValue(
-      firstUserText,
-      fromVersion,
-      entrypoint,
-    );
-    const toHeader = buildBillingHeaderValue(
-      firstUserText,
-      toVersion,
-      entrypoint,
-    );
+    const fromHeader = headerAt(fromVersion);
+    const toHeader = headerAt(toVersion);
     if (!fromHeader || !toHeader || !body.includes(fromHeader)) {
       return undefined;
     }
@@ -218,7 +218,7 @@ export function createBillingVersionSync(
     version: string,
   ): string | undefined {
     if (typeof body !== "string") return undefined;
-    const header = buildBillingHeaderValue(firstUserText, version, entrypoint);
+    const header = headerAt(version);
     return header === undefined
       ? undefined
       : withBillingBlockOnContinuation(body, header);
