@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.9.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.8.0...v3.9.0) (2026-12-11)
+
+
+### Features
+
+* run the OAuth transport without Node.js APIs, so Workers need no nodejs_compat ([2ca70de](https://github.com/gotgenes/pi-anthropic-auth/commit/2ca70de679c1f3ddf56dcb889938ea1658afe3cc)), closes [#94](https://github.com/gotgenes/pi-anthropic-auth/issues/94)
+
+### Documentation
+
+* document the Node-free OAuth transport ([f1fdfc5](https://github.com/gotgenes/pi-anthropic-auth/commit/f1fdfc501e3daa6d2912e5e3153c661ec91c86d0))
+
 ## [3.8.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.7.0...v3.8.0) (2026-12-10)
 
 
