@@ -50,3 +50,55 @@ The suite went from 338 to 348 tests (+7 in `test/billing-header.test.ts`, +3 in
   The operator also took the reviewer's suggestion to export one `Environment` type (`b507c37`).
   Reviewer warnings: the live repro was unrecorded (recorded above); a delta-round note that `src/process-environment.ts` was missing from AGENTS.md Local Files was a false positive (it is item 19).
 - The reviewer noted that `prepareOutgoing` now has an `await` between reading the pin and computing the target, so another request's rejection can raise the shared learned floor in between; harmless, because the rebuild still verifies against the pinned header.
+
+## Stage: Final Retrospective (2026-12-11T01:24:14Z)
+
+### Session summary
+
+One trunk session planned, implemented, shipped, and released #94 as v3.9.0: the public `./oauth-transport` entry now hashes with Web Crypto and reads `PI_ANTHROPIC_AUTH_*` through a guarded `processEnvironment()`, and `test/portable-transport.test.ts` runs the bundled entry in a `node:vm` realm without Node globals.
+Planning found that Cloudflare turned Node compat on by default from compatibility date 2026-08-04, and the operator kept the work but dropped the issue's `options.env` read.
+
+### Observations
+
+#### What went well
+
+- Testing the premise before the first gate changed the framing: a Miniflare/workerd spike bisected the default-on date to 2026-08-04 (then confirmed by Cloudflare's changelog and `strings` on the workerd binary), so the gate offered "proceed" knowing the benefit had narrowed.
+- The guard was prototyped on a scratch copy of `src/` at planning time, so every step-5 killing mutation had a measured outcome before the plan named it, and each killed exactly as predicted.
+  The #93 friction (a planned mutation never run through the prototype, `external: []`) did not recur.
+- Keeping the `node:crypto` oracle sync and independent shrank the issue's estimated churn (the issue expected `test/billing-header-fixtures.ts` to need `await`) and made byte-identity a property every existing suite already checks.
+- Reading pi-durable's `ConversationStreamOptions` and pi-ai's `Models.applyAuth` showed the issue's `options.env` proposal could not reach the motivating host, before any design was built around it.
+
+#### What caused friction (agent side)
+
+- `missing-context` — the first env gate offered "Host option, then process" without naming the existing mechanism it meant (the `AnthropicOAuthStreamOptions` bag that already carries `readEntrypoint`); the operator answered with a question ("Do we have other mechanisms to provide this? Is that what Host option means?").
+  User-caught.
+  Impact: one extra gate round; the second gate inventoried the five env sources and was answered at once.
+- `missing-context` — when the operator descoped the `options.env` half of an acceptance criterion at planning time, the plan recorded it in Non-Goals but the issue body still listed it, so the pre-completion reviewer returned FAIL on the record.
+  Reviewer-caught.
+  Impact: an issue edit, a delta review round (6 subagent tool calls), and one `ask_user`; no code rework.
+- `other` — the step-4 rewrite script matched only `const shaped = …`/`const messages = …` call shapes and missed `assert.deepEqual(shapedMessages(payload), …)`.
+  Self-caught by a grep for un-awaited calls.
+  Impact: one extra edit, before any test run.
+- `other` — the `node:crypto`-import mutation fails the esbuild build in `beforeAll`, which a filtered full-suite run reported as `345 passed | 3 skipped`; it read like a surviving mutation until a re-run showed `Test Files 1 failed` and exit 1.
+  The same suite-level shape appeared in #93's export mutation.
+  Impact: one extra mutation round.
+- `other` — `pnpm add -D esbuild@0.28.2` wrote an exact pin, changed to `^0.28.2` to match the other devDependencies.
+  Impact: one extra install.
+
+#### What caused friction (user side)
+
+- The operator's redirecting question on the env gate was the session's highest-leverage intervention: it turned an underspecified option set into an inventory of mechanisms, from which the simplest choice was obvious.
+
+### Diagnostic details
+
+- **Model-performance correlation** — the main session and all three subagents (the tidy-first assessor and both pre-completion reviews) ran on `claude-opus-5-5`.
+  The assessor's judgment work was well matched: it corrected the test churn count (27 and 3 call sites, not 14 and 1).
+  The delta review (6 tool calls) was mechanical enough for a cheaper model, and its one finding (`src/process-environment.ts` missing from AGENTS.md) was a false positive.
+- **Feedback-loop gap analysis** — `pnpm run check` and the affected test file ran after every step, and the full suite, lint, and fallow ran before each commit from step 4 on; no gap.
+
+### Changes made
+
+1. `.pi/prompts/plan-issue.md`, Decide section: when an operator's answer drops or rewrites an acceptance criterion the issue lists, edit the issue's Acceptance list right after the decision (strike, reason, plan link), because the pre-completion reviewer checks criteria against the issue body.
+   The operator asked for the edit to sit close in time to the decision, not tied to the plan commit.
+
+Proposed and declined: a `testing` skill note that a mutation breaking a `beforeAll` hook reports skipped tests under a failed suite rather than `×` reds.

@@ -128,6 +128,7 @@ Measure when the command runs in under a minute; an inferred number with false p
 A qualitative cost claim ("only reformats", "nothing is lost") is measurable too — produce the output and diff it before offering the option.
 When the proposal also has design ambiguities, fold those into the same `ask-user` call.
 Let the operator's answers — not the issue body — drive the plan's Goals and Design Overview.
+When an answer drops or rewrites an acceptance criterion the issue lists, edit the issue's Acceptance list right after the decision: strike the dropped part, give the reason, and link the plan; the pre-completion reviewer checks criteria against the issue body, not the plan.
 
 When the design adopts a mechanism from a third party — an issue body, a comment, or a PR, on any issue whoever filed it — record the `Co-authored-by:` trailer in the plan's TDD Order, resolved to a real line, not an instruction to resolve one.
 A patch set aside for one gap still credits the mechanism the plan keeps, and the implementing session commits without re-reading the issue.
