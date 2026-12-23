@@ -88,3 +88,11 @@ export const PI_WORDING_1_5: PiPromptWording = {
   docsIntro:
     "Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):",
 };
+
+/** Pi-Bolt 1.6.0, a build of Pi 1.10.0 with its own preamble (Issue #96). */
+export const PI_BOLT_WORDING: PiPromptWording = {
+  ...PI_WORDING_1_5,
+  label: "Pi-Bolt wording",
+  preamble:
+    "You are a coding assistant running inside Pi-Bolt, a build of pi (a coding agent harness) compiled ahead of time. Help users inspect files, run commands, and modify code.",
+};
