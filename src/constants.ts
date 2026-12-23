@@ -11,6 +11,8 @@ export const PI_DEFAULT_PROMPT_PREFIXES: readonly string[] = [
   "You are a coding assistant running inside pi, a coding agent harness.",
   // pi 0.86.0 through 1.4.x
   "You are an expert coding assistant operating inside pi, a coding agent harness.",
+  // Pi-Bolt, a build of Pi with its own preamble (Issue #96)
+  "You are a coding assistant running inside Pi-Bolt, a build of pi (a coding agent harness)",
 ];
 
 /**

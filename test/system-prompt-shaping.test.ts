@@ -13,6 +13,7 @@ import {
   FIXTURE_CONTEXT_FILE_PATH,
   FIXTURE_CWD,
   FIXTURE_TOOL_SNIPPETS,
+  PI_BOLT_WORDING,
   PI_WORDING_1_4,
   PI_WORDING_1_5,
   type PiPromptWording,
@@ -126,7 +127,7 @@ function assertPreambleReplaced(
 
 // The peer range spans more than one wording of Pi's own text, so every rule
 // that keys on that text runs against each of them.
-for (const wording of [PI_WORDING_1_4, PI_WORDING_1_5]) {
+for (const wording of [PI_WORDING_1_4, PI_WORDING_1_5, PI_BOLT_WORDING]) {
   describe(wording.label, () => {
     test("the fixture is well-formed before shaping", () => {
       // Guards the tag-balance assertions below from false-greening on a
@@ -466,7 +467,7 @@ describe("shapeSystemBlocks with an unrecognized preamble", () => {
     assert.equal(warnSpy.mock.calls.length, 0);
   });
 
-  for (const wording of [PI_WORDING_1_4, PI_WORDING_1_5]) {
+  for (const wording of [PI_WORDING_1_4, PI_WORDING_1_5, PI_BOLT_WORDING]) {
     test(`does not warn for Pi's default prompt in ${wording.label}`, () => {
       const warnSpy = captureWarnings();
 
