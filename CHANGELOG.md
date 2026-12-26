@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.9.1](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.9.0...v3.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* recognize Pi-Bolt's default preamble ([e473419](https://github.com/gotgenes/pi-anthropic-auth/commit/e4734197e7fe7ba55d0fe2837e05a3c95b6d186d))
+
+### Documentation
+
+* say that the preamble list also covers forks of Pi ([c1baff0](https://github.com/gotgenes/pi-anthropic-auth/commit/c1baff02263d893efe0279bf138a77d9ea74aaae)), closes [#96](https://github.com/gotgenes/pi-anthropic-auth/issues/96)
+
 ## [3.9.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.8.0...v3.9.0) (2026-12-11)
 
 
