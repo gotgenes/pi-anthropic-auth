@@ -30,7 +30,9 @@ pnpm --dir "$PKG_DIR" pack --pack-destination "$WORK" >/dev/null
 TARBALL="$(ls "$WORK"/*.tgz)"
 echo "Packed: $(basename "$TARBALL")"
 
-if ! tar -tzf "$TARBALL" | grep -qx 'package/dist/oauth-transport.d.ts'; then
+# Not `grep -q`: it exits on the first match, GNU tar then dies of SIGPIPE, and
+# pipefail reports the entry as missing.
+if ! tar -tzf "$TARBALL" | grep -x 'package/dist/oauth-transport.d.ts' >/dev/null; then
   echo "FAIL: the tarball does not ship dist/oauth-transport.d.ts" >&2
   exit 1
 fi
