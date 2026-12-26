@@ -36,6 +36,9 @@ Absent checks mean *not run*, never *passed*; do not read `mergeable`/`mergeStat
 Tell them apart with `gh api "repos/gotgenes/pi-anthropic-auth/actions/runs?head_sha=<sha>" --jq .total_count`: `0` is not-yet-created, and an `action_required` run needs `gh api -X POST repos/gotgenes/pi-anthropic-auth/actions/runs/<id>/approve`.
 Call `ci_find` with `timeout: 300` on a fork PR, not the 120 s default.
 An already-approved fork runs later pushes automatically, so do not wait on an approval that is not pending.
+Reopening the PR is different: it starts a new run that needs its own approval.
+Wait for the status to leave `action_required` before calling `ci_watch`, which otherwise returns at once.
+To test a PR against a fix just pushed to `main`, close and reopen it.
 Running the checks yourself per the Verify gate below settles it regardless of which reason applies.
 
 ## Verify the defect (required gate — do this before evaluating the diff)

@@ -27,9 +27,9 @@ A `-m` string corrupts one silently; the damage shows only in `git log -1 --form
 
 ## Pipelines
 
-Do not pipe a long-output command into an early-exiting reader (`head -1`, `sed -n '1p;q'`) under `set -euo pipefail` — the reader closes the pipe, the writer dies of SIGPIPE, and `pipefail` promotes the 141 into a script abort.
-It is a race that fires only once output exceeds one 4096-byte stdio buffer, so it survives for months and then fails always.
-Let the command do its own limiting: `git for-each-ref --count=1`, not `git tag --list | head -1`.
+Do not pipe a command into an early-exiting reader (`head -1`, `grep -q`, `sed -n '1p;q'`) under `set -euo pipefail` — the reader closes the pipe, the writer dies of SIGPIPE, and `pipefail` promotes the 141 into a script abort.
+It is a race at any output size: GNU `tar -t` writes line by line, so a 743-byte listing failed 498 of 500 runs on Linux and none on macOS.
+Let the command do its own limiting (`git for-each-ref --count=1`, not `git tag --list | head -1`), or make the reader consume everything (`grep -x … >/dev/null`, not `grep -qx …`).
 
 ## Counting and re-verifying
 
