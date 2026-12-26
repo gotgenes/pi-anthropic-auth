@@ -1,10 +1,11 @@
 /**
  * Opening sentence of Pi's built-in default system prompt preamble, one entry
- * per Pi wording, newest first.
+ * per Pi wording, newest first, then one per fork of Pi that rewords it.
  *
  * Used to detect whether a system block contains Pi's original verbose
  * preamble so it can be replaced with the minimal neutral prompt.  The peer
- * range spans every wording listed here, so each must keep matching.
+ * range spans every wording listed here, so each must keep matching.  The
+ * drift tests check only Pi's own wordings, not a fork's.
  */
 export const PI_DEFAULT_PROMPT_PREFIXES: readonly string[] = [
   // pi >=1.5.0
