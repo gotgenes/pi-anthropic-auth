@@ -38,6 +38,8 @@ Why this shape:
 
 An extension slash command runs headlessly too: `pi -ne -e <path>/src/index.ts -p "/anthropic-auth:status"` prints whatever the handler sends to `console.log` (Refs #80).
 
+Launch `pi` as one literal command per tool call; a loop or variable-built launch is denied as opaque.
+
 ### 2. Check version alignment first
 
 Before trusting a repro, confirm the installed CLI version:

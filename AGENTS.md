@@ -427,15 +427,15 @@ A quick clarifying question is cheaper than 10 tool calls of inconclusive invest
 
 ### Manual actions
 
-When a task requires a manual action from the user (e.g., run a `pi` command, log in via a browser flow, approve an OAuth prompt), use `ask_user` to gate on completion rather than printing instructions and continuing.
-
-Use options like: `Done`, `Need help`, `Something went wrong`.
-
-If the user selects `Need help` or `Something went wrong`, ask clarifying questions before retrying.
+When a task requires a manual action from the user (run a `pi` command, log in via a browser flow), end the turn with the instructions and wait for the reply; do not call `ask_user`.
+Give numbered steps with every command, what each outcome means, and the cleanup (how to revoke a token it creates).
 
 ### Context before, not inside
 
 Output all explanatory context — plan summaries, analysis results, trade-off notes — as regular message text **before** invoking `ask_user`.
+Text in the same response as an `ask_user` call is often stored as thinking and never shown (Refs #98).
+When the operator cannot answer from the dialog alone, end the turn with the context and the question as text instead.
+Never batch `ask_user` with another tool call.
 After a correction or a bounced question, restate the whole decision context, not the delta; the operator reads the latest message on its own.
 The `question` parameter should be a concise prompt, almost never more than one sentence.
 Options should be short and outcome-oriented.

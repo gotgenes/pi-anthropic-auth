@@ -90,10 +90,8 @@ For **each** step in the plan's "TDD Order", in order:
    - A new test **stayed green during Red**, so Red produced no evidence it discriminates — a deliberate regression pin and a vacuous probe look identical.
    - The step **relocated** an existing call or registration, so the plan's mutations cover the code it authored and not the line that merely changed sites.
 
-   Save the green file first (`cp <file> /tmp/green.ts`) and restore from that copy; `git checkout -- <file>` reverts to HEAD, discarding the step's own uncommitted green edit.
-   Run that `cp` alone in its own turn, before the mutating `Edit` — a separate call in the same batch still runs concurrently, so the copy can capture the mutation.
-   Re-run before committing; never commit with a mutation in the tree.
-   Apply the mutation with `Edit`, and confirm the file changed before reading the suite — a scripted multi-line substitution that matches nothing reads exactly like a mutation that killed nothing, and one that matches every sibling site reddens tests the mutation was never meant to touch.
+   Apply mutations from one script call: read the green file, assert the target string occurs exactly once, write the mutation, run the tests, and restore the green text in a `finally`.
+   Never commit with a mutation in the tree, and never restore with `git checkout -- <file>`, which discards the step's own uncommitted edit.
    Prefer changing a compared literal over restructuring control flow: a mutation that crashes, or that the linter rejects, produces reds that are not discrimination signals.
    Such a mutation can also produce too *few* reds — swapping a guard's `return x` for a `throw` changes nothing observable when a downstream `catch` returns `x` too.
    Count the reds against the step's prediction: a mutation that kills fewer tests than the plan named is a finding, not a pass — the test was never written, the plan's claim was wrong, or the mutated code is dead.
@@ -103,6 +101,8 @@ For **each** step in the plan's "TDD Order", in order:
    - `feat:` for new behavior.
    - `feat!:` for breaking changes the plan calls out (include a `BREAKING CHANGE:` footer).
    - `fix:` for bug fixes.
+
+   Commit in its own turn: calls in one batch run concurrently, so a batched edit for the next step can land in this commit.
 
 One logical change per commit.
 Do not bundle multiple TDD steps into one commit.
