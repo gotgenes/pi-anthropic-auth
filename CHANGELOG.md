@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.10.0](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.9.1...v3.10.0) (2027-01-01)
+
+
+### Features
+
+* report a claude setup-token token as working in /anthropic-auth:status ([28742b2](https://github.com/gotgenes/pi-anthropic-auth/commit/28742b2e3d6a1d61027b432002596414ad042966))
+* point CLAUDE_CODE_OAUTH_TOKEN users to ANTHROPIC_OAUTH_TOKEN in /anthropic-auth:status ([169bf57](https://github.com/gotgenes/pi-anthropic-auth/commit/169bf57747edc0b54a4cfe30e09e1f218b6f16ee))
+
+### Documentation
+
+* explain how to use a claude setup-token token ([ac51316](https://github.com/gotgenes/pi-anthropic-auth/commit/ac51316c0e14c4af2084da8fdefe15e29f430c29))
+
 ## [3.9.1](https://github.com/gotgenes/pi-anthropic-auth/compare/v3.9.0...v3.9.1) (2026-12-26)
 
 
