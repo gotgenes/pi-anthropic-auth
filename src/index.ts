@@ -6,6 +6,7 @@ import {
 import {
   createStatusCommandHandler,
   type ExtensionDiagnostics,
+  isClaudeCodeTokenUnread,
   statusArgumentCompletions,
 } from "./diagnostics";
 import { EntrypointSetting } from "./entrypoint-setting";
@@ -17,6 +18,7 @@ import {
 import { ExtraProviderShaping } from "./extra-provider-shaping";
 import { resolveBuiltinAnthropicStreamSimple } from "./host-transport";
 import { createAnthropicOAuthStreamSimple } from "./oauth-transport";
+import { processEnvironment } from "./process-environment";
 
 export default async function (pi: ExtensionAPI): Promise<void> {
   // Re-register the built-in `anthropic` provider with a thin transport
@@ -147,6 +149,7 @@ export default async function (pi: ExtensionAPI): Promise<void> {
     entrypoint: entrypoint.current(),
     shapedProviders: extraProviders.shapedProviders(),
     configWarnings: extraProviders.warnings(),
+    claudeCodeTokenUnread: isClaudeCodeTokenUnread(processEnvironment()),
   });
 
   // The /anthropic-auth:status command surfaces the loaded version, module

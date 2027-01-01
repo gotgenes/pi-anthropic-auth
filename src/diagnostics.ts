@@ -6,6 +6,7 @@ import {
 } from "./account-profile";
 import type { ActiveEntrypoint } from "./entrypoint-setting";
 import type { ShapedProvider } from "./extra-provider-shaping";
+import type { Environment } from "./process-environment";
 
 /**
  * Diagnostic information surfaced via the `/anthropic-auth:status` command.
@@ -30,6 +31,20 @@ export interface ExtensionDiagnostics {
   shapedProviders: readonly ShapedProvider[];
   /** Problems found reading the config files, one line each. */
   configWarnings: readonly string[];
+  /** Whether Claude Code's token variable is set but not the one Pi reads. */
+  claudeCodeTokenUnread: boolean;
+}
+
+/**
+ * Whether `CLAUDE_CODE_OAUTH_TOKEN` is set while `ANTHROPIC_OAUTH_TOKEN`, the
+ * variable Pi reads the same token from, is not (Issue #98).  An empty value
+ * counts as unset, as it does in Pi.
+ */
+export function isClaudeCodeTokenUnread(environment: Environment): boolean {
+  return (
+    Boolean(environment.CLAUDE_CODE_OAUTH_TOKEN) &&
+    !environment.ANTHROPIC_OAUTH_TOKEN
+  );
 }
 
 /**
@@ -65,6 +80,9 @@ export interface AccountsReport {
    */
   includeIdentity: boolean;
 }
+
+const UNREAD_TOKEN_HINT =
+  " (CLAUDE_CODE_OAUTH_TOKEN is set, but Pi reads ANTHROPIC_OAUTH_TOKEN)";
 
 /** The argument that opts the report in to identifying fields. */
 const ACCOUNT_ARGUMENT = "--account";
@@ -109,7 +127,7 @@ export function formatDiagnosticsReport(
     `  built-in Anthropic transport: ${transport}`,
     `  entrypoint: ${d.entrypoint.label} (${d.entrypoint.source})`,
     formatShapedProviders(d.shapedProviders),
-    ...formatAccounts(accounts),
+    ...formatAccounts(accounts, d.claudeCodeTokenUnread),
     ...formatConfigWarnings(d.configWarnings),
   ].join("\n");
 }
@@ -122,14 +140,24 @@ function formatShapedProviders(providers: readonly ShapedProvider[]): string {
   return `  shaped providers: ${shaped.join(", ")}`;
 }
 
-function formatAccounts(report: AccountsReport | undefined): string[] {
+function formatAccounts(
+  report: AccountsReport | undefined,
+  claudeCodeTokenUnread: boolean,
+): string[] {
   if (report === undefined) return [];
   return [
     "  accounts:",
-    ...report.accounts.map(
-      ({ provider, lookup }) =>
-        `    ${provider}: ${describeLookup(lookup, report.includeIdentity)}`,
-    ),
+    ...report.accounts.map(({ provider, lookup }) => {
+      const description = describeLookup(lookup, report.includeIdentity);
+      // Pi reads these variables only for its built-in `anthropic` provider.
+      const hint =
+        claudeCodeTokenUnread &&
+        provider === "anthropic" &&
+        lookup.kind === "not-oauth"
+          ? UNREAD_TOKEN_HINT
+          : "";
+      return `    ${provider}: ${description}${hint}`;
+    }),
   ];
 }
 

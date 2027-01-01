@@ -850,6 +850,41 @@ describe("index registration: diagnostics command", () => {
     );
   });
 
+  describe("anthropic-auth:status with Claude Code's token variable set", () => {
+    const ENV_TOKEN = "sk-ant-oat01-from-the-environment";
+
+    async function statusReport(): Promise<string> {
+      const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      onTestFinished(() => consoleSpy.mockRestore());
+      const { default: registerExtension } = await import("#src/index");
+      const { pi, commands } = createFakePi();
+      await registerExtension(pi);
+      await commands
+        .get("anthropic-auth:status")
+        ?.handler("", createCommandContext());
+      return String(consoleSpy.mock.calls[0][0]);
+    }
+
+    test("names the variable Pi reads, without printing the token", async () => {
+      vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", ENV_TOKEN);
+      vi.stubEnv("ANTHROPIC_OAUTH_TOKEN", undefined);
+      const report = await statusReport();
+      assert.match(
+        report,
+        /\n {4}anthropic: no OAuth login \(CLAUDE_CODE_OAUTH_TOKEN is set, but Pi reads ANTHROPIC_OAUTH_TOKEN\)$/,
+      );
+      assert.ok(!report.includes(ENV_TOKEN));
+    });
+
+    test("gives no hint when Pi's variable is set too", async () => {
+      vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", ENV_TOKEN);
+      vi.stubEnv("ANTHROPIC_OAUTH_TOKEN", ENV_TOKEN);
+      const report = await statusReport();
+      assert.match(report, /\n {4}anthropic: no OAuth login$/);
+      assert.ok(!report.includes(ENV_TOKEN));
+    });
+  });
+
   describe("anthropic-auth:status argument completions", () => {
     async function completions(prefix: string) {
       const { default: registerExtension } = await import("#src/index");

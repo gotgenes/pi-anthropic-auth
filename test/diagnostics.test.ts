@@ -15,6 +15,7 @@ import {
   createStatusCommandHandler,
   type ExtensionDiagnostics,
   formatDiagnosticsReport,
+  isClaudeCodeTokenUnread,
   type StatusCommandContext,
 } from "#src/diagnostics";
 
@@ -26,6 +27,7 @@ const SAMPLE: ExtensionDiagnostics = {
   entrypoint: { label: "sdk-cli", source: "default" },
   shapedProviders: [],
   configWarnings: [],
+  claudeCodeTokenUnread: false,
 };
 
 const MAX_PROFILE: AccountProfile = {
@@ -163,6 +165,36 @@ describe("createStatusCommandHandler", () => {
       const [message] = consoleSpy.mock.calls[0];
       assert.match(message, /^ {4}anthropic: person@example\.com /m);
     });
+  });
+});
+
+describe("isClaudeCodeTokenUnread", () => {
+  const TOKEN = "sk-ant-oat01-example";
+
+  test.each([
+    {
+      name: "only Claude Code's variable",
+      env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN },
+      expected: true,
+    },
+    {
+      name: "an empty Pi variable",
+      env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ANTHROPIC_OAUTH_TOKEN: "" },
+      expected: true,
+    },
+    {
+      name: "both variables",
+      env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN, ANTHROPIC_OAUTH_TOKEN: TOKEN },
+      expected: false,
+    },
+    {
+      name: "an empty Claude Code variable",
+      env: { CLAUDE_CODE_OAUTH_TOKEN: "" },
+      expected: false,
+    },
+    { name: "neither variable", env: {}, expected: false },
+  ])("is $expected with $name", ({ env, expected }) => {
+    assert.equal(isClaudeCodeTokenUnread(env), expected);
   });
 });
 
@@ -342,6 +374,39 @@ describe("formatDiagnosticsReport", () => {
         accountLines({ kind: "unavailable", reason: "timeout" }),
         "  accounts:\n    anthropic: unavailable (timeout)",
       );
+    });
+
+    test("names the variable Pi reads on anthropic only, when its token is unread", () => {
+      const report = formatDiagnosticsReport(
+        { ...SAMPLE, claudeCodeTokenUnread: true },
+        {
+          accounts: [
+            { provider: "anthropic", lookup: { kind: "not-oauth" } },
+            { provider: "anthropic-2", lookup: { kind: "not-oauth" } },
+          ],
+          includeIdentity: false,
+        },
+      );
+      assert.match(
+        report,
+        /\n {4}anthropic: no OAuth login \(CLAUDE_CODE_OAUTH_TOKEN is set, but Pi reads ANTHROPIC_OAUTH_TOKEN\)\n {4}anthropic-2: no OAuth login$/,
+      );
+    });
+
+    test("does not name the variable when anthropic has an OAuth login", () => {
+      const report = formatDiagnosticsReport(
+        { ...SAMPLE, claudeCodeTokenUnread: true },
+        {
+          accounts: [
+            {
+              provider: "anthropic",
+              lookup: { kind: "profile", profile: MAX_PROFILE },
+            },
+          ],
+          includeIdentity: false,
+        },
+      );
+      assert.doesNotMatch(report, /CLAUDE_CODE_OAUTH_TOKEN/);
     });
 
     test("lists providers in the order given", () => {
