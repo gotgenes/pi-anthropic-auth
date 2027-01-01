@@ -10,6 +10,14 @@ const OAUTH_BETA = "oauth-2025-04-20";
 const PROFILE_TIMEOUT_MS = 5000;
 
 /**
+ * How the endpoint refuses a token without the `user:profile` scope.  Matched
+ * against the raw body, because reports quote both strings without agreeing on
+ * the field that carries them (Issue #98).
+ */
+const SCOPE_REJECTION_PATTERN =
+  /oauth_scope_insufficient|does not meet scope requirement/;
+
+/**
  * The fields of the profile response the status report shows.  Every field is
  * `null` when the response omits it or gives it an unexpected type, because
  * the endpoint is undocumented.
@@ -28,6 +36,11 @@ export interface AccountProfile {
 
 export type AccountLookup =
   | { kind: "not-oauth" }
+  /**
+   * A valid OAuth token that may not read the profile, such as the
+   * inference-only token `claude setup-token` creates.  Requests still work.
+   */
+  | { kind: "no-profile-access" }
   | { kind: "unavailable"; reason: string }
   | { kind: "profile"; profile: AccountProfile };
 
@@ -42,7 +55,8 @@ export interface ProviderCredentials {
 /**
  * Looks up the Anthropic account behind a provider's stored OAuth login.
  * Never throws: a provider without an OAuth token is `not-oauth` (and no
- * request is made), and every request failure is `unavailable`.
+ * request is made), a token the endpoint refuses for its scope is
+ * `no-profile-access`, and every other request failure is `unavailable`.
  */
 export async function lookupProviderAccount(
   provider: string,
@@ -61,7 +75,9 @@ export async function lookupProviderAccount(
       signal: AbortSignal.timeout(PROFILE_TIMEOUT_MS),
     });
     if (!response.ok) {
-      return { kind: "unavailable", reason: `HTTP ${response.status}` };
+      return (await isScopeRejection(response))
+        ? { kind: "no-profile-access" }
+        : { kind: "unavailable", reason: `HTTP ${response.status}` };
     }
     const body: unknown = await response.json().catch(() => undefined);
     if (!isRecord(body)) {
@@ -71,6 +87,11 @@ export async function lookupProviderAccount(
   } catch (error) {
     return { kind: "unavailable", reason: describeFailure(error) };
   }
+}
+
+async function isScopeRejection(response: Response): Promise<boolean> {
+  const body = await response.text().catch(() => "");
+  return SCOPE_REJECTION_PATTERN.test(body);
 }
 
 function parseProfile(body: Record<string, unknown>): AccountProfile {

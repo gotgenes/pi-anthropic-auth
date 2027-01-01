@@ -158,6 +158,74 @@ describe("lookupProviderAccount", () => {
     });
   });
 
+  // `claude setup-token` tokens are inference-only, so the endpoint refuses
+  // them.  No full body has been captured from it: these fixtures are built
+  // from the message and code quoted in Issue #98.
+  describe("token without profile access", () => {
+    test("recognizes the scope requirement message", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          jsonResponse(
+            {
+              type: "error",
+              error: {
+                type: "permission_error",
+                message:
+                  "OAuth token does not meet scope requirement any_of(user:profile, user:office)",
+              },
+            },
+            403,
+          ),
+        ),
+      );
+      const result = await lookupProviderAccount(
+        "anthropic",
+        credentials(OAUTH_TOKEN),
+      );
+      assert.deepEqual(result, { kind: "no-profile-access" });
+    });
+
+    test("recognizes the insufficient scope code", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          jsonResponse(
+            { type: "error", error: { reason: "oauth_scope_insufficient" } },
+            403,
+          ),
+        ),
+      );
+      const result = await lookupProviderAccount(
+        "anthropic",
+        credentials(OAUTH_TOKEN),
+      );
+      assert.deepEqual(result, { kind: "no-profile-access" });
+    });
+
+    test("does not claim a 403 that names no scope", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          new Response("<html>Forbidden</html>", { status: 403 }),
+        ),
+      );
+      const result = await lookupProviderAccount(
+        "anthropic",
+        credentials(OAUTH_TOKEN),
+      );
+      assert.deepEqual(result, { kind: "unavailable", reason: "HTTP 403" });
+    });
+
+    test("reports the HTTP status when the error body cannot be read", async () => {
+      const response = new Response(null, { status: 403 });
+      vi.spyOn(response, "text").mockRejectedValue(new TypeError("terminated"));
+      stubFetch(() => Promise.resolve(response));
+      const result = await lookupProviderAccount(
+        "anthropic",
+        credentials(OAUTH_TOKEN),
+      );
+      assert.deepEqual(result, { kind: "unavailable", reason: "HTTP 403" });
+    });
+  });
+
   describe("unavailable profile", () => {
     test("reports the HTTP status of a non-2xx response", async () => {
       stubFetch(() =>

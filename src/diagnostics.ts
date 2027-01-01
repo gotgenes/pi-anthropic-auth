@@ -140,6 +140,8 @@ function describeLookup(
   switch (lookup.kind) {
     case "not-oauth":
       return "no OAuth login";
+    case "no-profile-access":
+      return "OAuth token without profile access (normal for `claude setup-token`); requests are still shaped";
     case "unavailable":
       return `unavailable (${lookup.reason})`;
     case "profile":

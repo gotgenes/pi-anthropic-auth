@@ -330,6 +330,13 @@ describe("formatDiagnosticsReport", () => {
       );
     });
 
+    test("reports a token without profile access as working", () => {
+      assert.equal(
+        accountLines({ kind: "no-profile-access" }),
+        "  accounts:\n    anthropic: OAuth token without profile access (normal for `claude setup-token`); requests are still shaped",
+      );
+    });
+
     test("reports an unavailable profile with its reason", () => {
       assert.equal(
         accountLines({ kind: "unavailable", reason: "timeout" }),
