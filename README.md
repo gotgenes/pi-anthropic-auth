@@ -47,6 +47,24 @@ pi -e npm:@gotgenes/pi-anthropic-auth
 2. Select a Claude Pro/Max model and start chatting. The extension handles compatibility transparently.
 3. API-key behavior is unaffected; the extension's changes apply only to OAuth sessions.
 
+### Use a `claude setup-token` token
+
+Pi can use the long-lived token from `claude setup-token`, for example in a container or CI, where `/login` is not practical.
+Pi reads it from `ANTHROPIC_OAUTH_TOKEN`, not from Claude Code's `CLAUDE_CODE_OAUTH_TOKEN`, so set that variable before starting Pi:
+
+```bash
+export ANTHROPIC_OAUTH_TOKEN="$CLAUDE_CODE_OAUTH_TOKEN"
+```
+
+- You do not need to edit `~/.pi/agent/auth.json`.
+  An `anthropic` credential stored there wins over the variable; `/logout anthropic` removes it.
+- Do not put the token in `ANTHROPIC_AUTH_TOKEN`.
+  Pi prefers that variable and sends its value as a plain bearer header, which this extension does not shape.
+- If a credential proxy swaps in the real token, the placeholder Pi sees must still contain `sk-ant-oat`, which is how Pi and this extension recognize an OAuth token.
+  Pi's [containerization guide](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/containerization.md) shows such a setup.
+- These tokens cannot read your account profile, so `/anthropic-auth:status` shows `OAuth token without profile access` instead of your plan.
+  Requests are shaped as usual.
+
 ### Additional Anthropic subscriptions
 
 Pi applies an extension's transport per provider **name**, so by default only the provider named `anthropic` is shaped.
@@ -156,6 +174,8 @@ The `shaped providers` line lists `anthropic` and every provider named in a conf
 
 The `accounts` block asks Anthropic which subscription each shaped provider's OAuth login belongs to: plan type, seat, rate-limit tier, subscription status, and whether extra usage is enabled.
 A provider logged in with an API key, with no login, or whose token could not be refreshed shows `no OAuth login`; a failed lookup shows `unavailable` with the reason.
+If only `CLAUDE_CODE_OAUTH_TOKEN` is set, the `no OAuth login` line for `anthropic` says that Pi reads `ANTHROPIC_OAUTH_TOKEN` instead.
+`OAuth token without profile access` is not a failure: it is normal for a [`claude setup-token` token](#use-a-claude-setup-token-token), and requests are still shaped.
 
 To tell several logins apart, run `/anthropic-auth:status --account`, which also shows each account's email and organization name:
 

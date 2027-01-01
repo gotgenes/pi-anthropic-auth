@@ -349,4 +349,7 @@ The one exception is a mid-conversation notice that a section named `docs` was r
 - `src/system-prompt-shaping.ts` — section-aware sanitizer that replaces Pi's preamble, drops the `docs` section, strips the `tools` filler, and preserves everything else.
 - `src/diagnostics.ts` — `ExtensionDiagnostics` value object, `formatDiagnosticsReport`, `statusArgumentCompletions`, and `createStatusCommandHandler`; surfaced by the `/anthropic-auth:status` command registered in `src/index.ts`.
   The handler looks up every shaped provider's account in parallel on each run; the email and organization name appear only with `--account`, because a personal organization is named after its email (Issue #80).
+  When `anthropic` has no OAuth token and only `CLAUDE_CODE_OAUTH_TOKEN` is set, its line names `ANTHROPIC_OAUTH_TOKEN`, the variable Pi reads (Issue #98).
+  The extension does not read the token itself: a key on its `anthropic` registration would outrank `ANTHROPIC_API_KEY`.
 - `src/account-profile.ts` — looks up the Anthropic account behind a provider's OAuth login through `ctx.modelRegistry.getApiKeyForProvider` (which refreshes an expiring token) and Claude Code's `GET /api/oauth/profile`; never throws, and makes no request for a non-OAuth credential (Issue #80).
+  A token refused for its scope, such as the inference-only one from `claude setup-token`, is reported as working but without profile access (Issue #98).

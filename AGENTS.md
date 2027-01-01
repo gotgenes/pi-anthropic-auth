@@ -136,10 +136,10 @@ Current source layout:
 11. `src/system-prompt-sections.ts`: parser for Pi's XML-sectioned system prompt, splitting it into ordered chunks and rendering them back byte-exactly (Issue #67)
 12. `src/system-prompt-shaping.ts`: section-aware Anthropic OAuth prompt sanitizer that replaces Pi's preamble, drops the `docs` section, strips the `tools` filler, and preserves everything else
 13. `src/debug.ts`: opt-in structured debug logging for live OAuth repros
-14. `src/diagnostics.ts`: `ExtensionDiagnostics` value object, formatter, argument completions, and handler factory for the `/anthropic-auth:status` command, including its per-provider `accounts:` block (Issue #80) and its `entrypoint:` line (Issue #91)
+14. `src/diagnostics.ts`: `ExtensionDiagnostics` value object, formatter, argument completions, and handler factory for the `/anthropic-auth:status` command, including its per-provider `accounts:` block (Issue #80), its `entrypoint:` line (Issue #91), and the hint that Pi reads `ANTHROPIC_OAUTH_TOKEN` rather than `CLAUDE_CODE_OAUTH_TOKEN` (Issue #98)
 15. `src/extension-config.ts`: the config file paths and a parser for its `providers` and `entrypoint` keys that turns malformed files and entries into warnings instead of throwing (Issue #70, Issue #91)
 16. `src/extra-provider-shaping.ts`: registers the wrapper on each provider the config names, never unregistering it, and records the naming layer and every config warning for the status command (Issue #70)
-17. `src/account-profile.ts`: looks up the Anthropic account behind a provider's OAuth login via `GET /api/oauth/profile`, never throwing, for the status command (Issue #80)
+17. `src/account-profile.ts`: looks up the Anthropic account behind a provider's OAuth login via `GET /api/oauth/profile`, never throwing, for the status command (Issue #80), and tells a token without profile access (`claude setup-token`) from a failed lookup (Issue #98)
 18. `src/entrypoint-setting.ts`: resolves the billing header's `cc_entrypoint` label across the config layers — project, then global, then the `sdk-cli` default (Issue #91)
 19. `src/process-environment.ts`: the guarded `process.env` read behind every `PI_ANTHROPIC_AUTH_*` lookup, empty on a runtime without `process` (Issue #94)
 
@@ -529,7 +529,7 @@ Current suites map roughly to:
 11. `test/extension-config.test.ts` — config paths, the parsing rules (`anthropic` and duplicates dropped, malformed files and entries warned, an `entrypoint` label checked against its header-safe pattern independently of `providers`), and a missing file staying silent.
 12. `test/extra-provider-shaping.test.ts` — one `{ api, streamSimple }` registration per named provider, no unregister, first layer wins, and per-layer warning replacement.
 13. `test/managed-effort-drift.test.ts` — the offline drift alarm for per-message effort: Pi's catalog still flags a managed-effort model, and for every model it flags, Pi still carries historical and active effort in content-less system messages, and OAuth shaping keeps every one of them (PR #79).
-14. `test/account-profile.test.ts` — the profile lookup: no request without an OAuth token, the request's headers, tolerant field parsing, and each `unavailable` reason (Issue #80).
+14. `test/account-profile.test.ts` — the profile lookup: no request without an OAuth token, the request's headers, tolerant field parsing, each `unavailable` reason (Issue #80), and the scope rejection a `claude setup-token` token gets (Issue #98).
 15. `test/message-thread-drift.test.ts` — the offline drift alarm for message threads: Pi still continues an OAuth session's second turn without `system` (the control), the OAuth wrapper's continuation carries the first turn's billing block as its only `system`, and API-key sessions keep Pi's threads (Issue #86, Issue #89, Issue #90).
     It skips on pi-ai below 1.5.0, which has no threads, as the `floor` job installs (Issue #56).
 16. `test/thread-continuation.test.ts` — the continuation splice: byte-exact output, a `"system"` key nested in a tool input, and every body left alone (`create`, no `thread`, an existing `system`, invalid JSON, an array).
